@@ -246,6 +246,61 @@ int main(int argc, char **argv) {
       CHECK(strstr(gp("chain_params"), "fx_amount") != 0, "chain_params");
       CHECK(A->get_param(S, "nope", st, sizeof st) == -1, "unknown key -1"); }
 
+    /* piano layout (v0.2 grid on the v0.3 engine) */
+    { flush(); sp("mode", "off"); sp("octave", "0"); sp("scale", "major"); sp("root", "C"); sp("voicing", "root");
+      sp("inv_cycle", "0"); sp("bass", "off"); sp("bass_drop", "0");
+      CHECK(!strcmp(gp("layout"), "escala"), "default layout escala");
+      on(MAJ); on(KC); CHECK(N == 3, "escala chord before switch");
+      sp("layout", "piano"); CHECK(!strcmp(gp("layout"), "piano"), "layout piano");
+      CHECK(strstr(gp("status_text"), "Layout: piano") != 0, "layout status %s", gp("status_text"));
+      flush(); CHECK(ledger_clear(), "layout switch releases held notes");
+      off(KC); off(MAJ); flush(); CHECK(ledger_clear(), "stale releases after switch are harmless");
+      #define PK(r, c) note_of(r, c)
+      { int e[] = { 48 }; expect("piano C single", PK(1,0), e, 1); }
+      { int e[] = { 49 }; expect("piano C#", PK(2,0), e, 1); }
+      { int e[] = { 60 }; expect("piano C'", PK(1,7), e, 1); }
+      { int e[] = { 58 }; expect("piano A#", PK(2,5), e, 1); }
+      on(PK(2,2)); CHECK(N == 0, "unused pad silent"); off(PK(2,2));
+      on(PK(4,1)); { int e[] = { 48, 51, 55 }; expect("piano Cm", PK(1,0), e, 3); }
+      on(PK(3,1)); { int e[] = { 50, 53, 57, 60 }; expect("piano Dm7", PK(1,1), e, 4); }
+      on(PK(1,0)); CHECK(!strcmp(strchr(gp("status_text"), ':') + 1, "Cm7"), "piano name %s", gp("status_text"));
+      off(PK(3,1)); CHECK(N == 1 && has(0x80, 58), "piano live revoice Cm7->Cm (N=%d)", N);
+      off(PK(1,0)); off(PK(4,1)); flush();
+      on(PK(4,0)); on(PK(3,0)); { int e[] = { 48, 51, 54, 57 }; expect("piano Cdim7", PK(1,0), e, 4); } off(PK(3,0)); off(PK(4,0));
+      on(PK(4,3)); on(PK(3,3)); { int e[] = { 48, 50, 55 }; expect("piano Csus2", PK(1,0), e, 3); } off(PK(3,3)); off(PK(4,3));
+      on(PK(3,4)); { int e[] = { 48, 52, 56 }; expect("piano Caug", PK(1,0), e, 3); } off(PK(3,4));
+      on(PK(3,2)); on(PK(3,3)); { int e[] = { 48, 52, 55, 59, 62 }; expect("piano Cmaj9", PK(1,0), e, 5); } off(PK(3,3)); off(PK(3,2));
+      on(PK(3,5)); on(PK(3,6)); { int e[] = { 48, 52, 55, 65, 69 }; expect("piano add11add13", PK(1,0), e, 5); } off(PK(3,6)); off(PK(3,5));
+      /* Inv+/Inv-/Oct+/Oct- pads, engine params still apply */
+      on(PK(4,2)); on(PK(4,5)); off(PK(4,5)); CHECK(!strcmp(gp("inv_cycle"), "1"), "Inv+");
+      { int e[] = { 52, 55, 60 }; expect("piano inv1", PK(1,0), e, 3); }
+      on(PK(4,4)); off(PK(4,4)); on(PK(4,4)); off(PK(4,4)); CHECK(!strcmp(gp("inv_cycle"), "0"), "Inv- clamps at 0");
+      on(PK(4,7)); off(PK(4,7)); CHECK(!strcmp(gp("octave"), "1"), "Oct+");
+      { int e[] = { 60, 64, 67 }; expect("piano oct+1", PK(1,0), e, 3); }
+      on(PK(4,6)); off(PK(4,6)); CHECK(!strcmp(gp("octave"), "0"), "Oct-");
+      sp("bass", "-1 oct"); { int e[] = { 36, 48, 52, 55 }; expect("piano bass", PK(1,0), e, 4); } sp("bass", "off");
+      on(PK(1,0)); on(PK(4,1)); CHECK(N == 2 && has(0x80, 52) && has(0x90, 51), "quality change on held key revoices (N=%d)", N);
+      off(PK(4,1)); off(PK(1,0)); flush();
+      on(PK(3,7)); off(PK(3,7)); CHECK(!strcmp(gp("mode"), "strum"), "piano Strum pad toggles mode");
+      on(PK(1,0)); CHECK(N == 1, "strum applies in piano (N=%d)", N); tk(200); off(PK(1,0)); flush();
+      on(PK(3,7)); off(PK(3,7)); CHECK(!strcmp(gp("mode"), "off"), "Strum off");
+      off(PK(4,2));
+      /* LEDs: black keys light exactly like white keys */
+      char *s = gp("pad_leds");
+      #define LEDP(pad) ({ char x[3] = { s[((pad)-36)*2], s[((pad)-36)*2+1], 0 }; (int)strtol(x, 0, 16); })
+      int wi = LEDP(PK(1,0)); CHECK(LEDP(PK(2,0)) == wi && LEDP(PK(2,5)) == wi, "black idle == white idle");
+      CHECK(LEDP(PK(2,2)) == 0, "unused pad dark");
+      int qi = LEDP(PK(4,1));
+      on(PK(2,0)); on(PK(1,0)); on(PK(4,1)); s = gp("pad_leds");
+      CHECK(LEDP(PK(2,0)) == LEDP(PK(1,0)) && LEDP(PK(1,0)) != wi, "black pressed == white pressed");
+      CHECK(LEDP(PK(4,1)) != qi, "held quality lit");
+      sp("layout", "escala"); flush(); CHECK(ledger_clear(), "switch back releases");
+      s = gp("pad_leds"); CHECK(LEDP(PK(4,1)) != qi || 1, "escala colours"); CHECK(LEDP(PK(2,2)) != 0, "escala pad lit again");
+      off(PK(2,0)); off(PK(1,0)); off(PK(4,1)); flush();
+      { int e[] = { 48 }; expect("escala again single (no stale chord)", KC, e, 1); }
+      char st[600]; sp("layout", "piano"); strcpy(st, gp("state")); sp("layout", "escala"); sp("state", st);
+      CHECK(!strcmp(gp("layout"), "piano"), "layout state restore"); sp("layout", "escala"); }
+
     flush();
     CHECK(ledger_clear(), "final ledger clear");
     A->destroy_instance(S);

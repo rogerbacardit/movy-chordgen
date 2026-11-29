@@ -24,8 +24,8 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <body>
 <main>
 <h1>Orchid</h1>
-<p class="lead">Motor de acordes MIDI FX para <a href="https://github.com/rogerbacardit/movy-brain">Movy</a> en el Ableton Move (Schwung). Teclado de escala a la izquierda, acordes y conmutadores a la derecha, knobs para voicing, strum, arp, bajo y FX.</p>
-<p><a href="https://github.com/rogerbacardit/movy-orchid">Repositorio en GitHub</a> &middot; versión 0.3.0 &middot; id del módulo <code>chordgen</code> (antes ChordGen)</p>
+<p class="lead">Motor de acordes MIDI FX para <a href="https://github.com/rogerbacardit/movy-brain">Movy</a> en el Ableton Move (Schwung). Dos layouts de pads (Escala y Piano) y knobs para voicing, strum, arp, bajo y FX.</p>
+<p><a href="https://github.com/rogerbacardit/movy-orchid">Repositorio en GitHub</a> &middot; versión 0.4.0 &middot; id del módulo <code>chordgen</code> (antes ChordGen)</p>
 
 <h2>Requisitos</h2>
 <ul>
@@ -35,7 +35,16 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 </ul>
 
 <h2>Pads</h2>
-<figure><img src="img/layout-pads.png" alt="Vista cenital del Ableton Move con las funciones de Orchid sobre pads y encoders" width="1860" height="1130">
+<p>4 filas x 8 columnas (fila 1 = abajo), notas MIDI 36 a 67. El parámetro de menú <code>layout</code> elige qué hace cada pad; no está en ningún knob, así que K1-K8 son iguales en los dos layouts.</p>
+<div class="table"><table>
+<tr><th><code>layout</code></th><th>Distribución</th><th>Historia</th></tr>
+<tr><td><code>escala</code> (por defecto)</td><td>teclado de escala + 12 pads de acorde</td><td>la de Orchid v0.3</td></tr>
+<tr><td><code>piano</code></td><td>teclado de piano + botones de calidad y extensión</td><td>la de ChordGen v0.2</td></tr>
+</table></div>
+<p>Los dos usan el mismo motor: voicing, modos Perform, bajo, Bass Drop, <code>vel_tilt</code> y FX funcionan igual. Al cambiar de layout se sueltan todas las notas que suenan, se olvidan los botones mantenidos y los LEDs pasan a los colores del nuevo layout.</p>
+
+<h3>Layout Escala</h3>
+<figure><img src="img/layout-escala.png" alt="Vista cenital del Ableton Move con el layout Escala de Orchid sobre pads y encoders" width="1860" height="1130">
 <figcaption>Vista cenital del Move (proporciones tomadas de la foto de producto de Ableton). Los controles en gris no los usa Orchid: solo leen pads (notas 36-67, fila 1 = abajo) y los 8 encoders. El número pequeño es la nota MIDI del pad; colores aproximados.</figcaption></figure>
 <p><strong>Izquierda (4x4): teclado de escala.</strong> Grado = (fila-1)*4 + columna; abajo a la izquierda es la tónica. Sin pad de acorde pulsado toca notas sueltas; con uno pulsado, la nota es la raíz del acorde.</p>
 <p><strong>Derecha (4x4): acordes</strong> (mantener = momentáneo, manda el último pulsado).</p>
@@ -47,6 +56,24 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <tr><td>1 (abajo)</td><td>Inversión (0-3)</td><td>Strum on/off</td><td>Arp on/off</td><td>Bass Drop (off / -1 / -2 oct)</td></tr>
 </table></div>
 <p>Strum y Arp fijan el modo Perform (K2): se iluminan cuando están activos y al pulsarlos otra vez vuelve a Off. Cambiar acorde, voicing o bajo con teclas mantenidas revoicea en el sitio, y las notas compartidas siguen sonando.</p>
+
+<h3>Layout Piano</h3>
+<figure><img src="img/layout-piano.png" alt="Vista cenital del Ableton Move con el layout Piano de Orchid: teclado de piano abajo y botones de calidad y extensión arriba" width="1860" height="1130">
+<figcaption>La distribución de ChordGen v0.2 sobre el motor de Orchid. Las teclas negras se iluminan igual que las blancas; colores aproximados.</figcaption></figure>
+<div class="table"><table>
+<tr><th>Fila</th><th>Col 1</th><th>Col 2</th><th>Col 3</th><th>Col 4</th><th>Col 5</th><th>Col 6</th><th>Col 7</th><th>Col 8</th></tr>
+<tr><td>4 (arriba)</td><td>Dim</td><td>Min</td><td>Maj</td><td>Sus</td><td>Inv-</td><td>Inv+</td><td>Oct-</td><td>Oct+</td></tr>
+<tr><td>3</td><td>6</td><td>m7</td><td>M7</td><td>9</td><td>Aug</td><td>add11</td><td>13</td><td>Strum</td></tr>
+<tr><td>2</td><td>C#</td><td>D#</td><td>--</td><td>F#</td><td>G#</td><td>A#</td><td>--</td><td>--</td></tr>
+<tr><td>1 (abajo)</td><td>C</td><td>D</td><td>E</td><td>F</td><td>G</td><td>A</td><td>B</td><td>C'</td></tr>
+</table></div>
+<ul>
+<li><strong>Filas 1-2: teclado de piano</strong>, blancas abajo y negras encima. Con <code>octave</code> = 0 va de C3 (nota 48) a C4; <code>root</code> y <code>scale</code> no se usan. Los pads <code>--</code> no hacen nada.</li>
+<li><strong>Calidades (mantener):</strong> Dim 0,3,6 &middot; Min 0,3,7 &middot; Maj 0,4,7 &middot; Sus 0,5,7 &middot; Aug 0,4,8. Con varias pulsadas manda Sus &gt; Dim &gt; Min &gt; Aug &gt; Maj. Sin calidad ni extensión la tecla toca una nota suelta.</li>
+<li><strong>Extensiones (mantener, se combinan):</strong> 6 (+9 semitonos), m7 (+10), M7 (+11), 9 (+14), add11 (+17), 13 (+21). Una extensión sin calidad usa Maj. M7 gana a m7; Sus + 9 = sus2; Dim + 6 = dim7; Dim + m7 = m7b5.</li>
+<li><strong>Inv- / Inv+</strong> cambian <code>inv_cycle</code> (0-3); <strong>Oct- / Oct+</strong> cambian <code>octave</code> (-3..3); <strong>Strum</strong> activa o desactiva el modo strum.</li>
+<li>Cambiar calidad, extensión, inversión u octava con teclas mantenidas revoicea en el sitio.</li>
+</ul>
 
 <h2>Knobs</h2>
 <figure><img src="img/knob-map.png" alt="Los ocho encoders del Move con las funciones K1 a K8" width="1860" height="640"></figure>
@@ -61,7 +88,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <tr><td>K7</td><td>fx_amount</td><td>0-100% a CC 0-127, suavizado, máx. 30 CC/s</td></tr>
 <tr><td>K8</td><td>detune</td><td>0-25 cents. Solo parámetro, no implementado.</td></tr>
 </table></div>
-<p>Solo en el menú: <code>octave</code> (-3..3), <code>root</code> (C..B), <code>scale</code> (major, minor, dorian, mixolydian, harm minor), <code>bpm</code> (40-240, sin MIDI clock), <code>inv_cycle</code>, <code>vel_tilt</code>, <code>bass_drop</code>.</p>
+<p>Solo en el menú: <code>octave</code> (-3..3), <code>root</code> (C..B), <code>scale</code> (major, minor, dorian, mixolydian, harm minor), <code>bpm</code> (40-240, sin MIDI clock), <code>inv_cycle</code>, <code>vel_tilt</code>, <code>bass_drop</code>, <code>layout</code> (escala, piano).</p>
 
 <h2>Pantalla</h2>
 <p>El módulo expone <code>status_text</code> y Movy lo muestra: el nombre del acorde (p. ej. <code>Cm7 /1</code>) al pulsar una tecla, y <code>Nombre: valor</code> al mover un knob.</p>

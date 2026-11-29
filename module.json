@@ -2,8 +2,8 @@
   "id": "chordgen",
   "name": "Orchid",
   "abbrev": "OR",
-  "version": "0.3.0",
-  "description": "Orchid chord engine: scale keyboard + chord pads, voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+  "version": "0.4.0",
+  "description": "Orchid chord engine: two pad layouts (escala: scale keyboard + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
   "dsp": "dsp.so",
   "api_version": 1,
   "component_type": "midi_fx",
@@ -215,6 +215,18 @@
               "step": 1
             },
             {
+              "key": "layout",
+              "name": "Layout",
+              "short_name": "LAY",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "escala",
+                "piano"
+              ],
+              "default": 0
+            },
+            {
               "level": "v01",
               "label": "Pad 01"
             },
@@ -355,162 +367,162 @@
           ]
         },
         "v01": {
-          "name": "Deg 1",
+          "name": "Deg 1 / C",
           "note": 36,
           "knobs": []
         },
         "v02": {
-          "name": "Deg 2",
+          "name": "Deg 2 / D",
           "note": 37,
           "knobs": []
         },
         "v03": {
-          "name": "Deg 3",
+          "name": "Deg 3 / E",
           "note": 38,
           "knobs": []
         },
         "v04": {
-          "name": "Deg 4",
+          "name": "Deg 4 / F",
           "note": 39,
           "knobs": []
         },
         "v05": {
-          "name": "Deg 5",
+          "name": "Deg 5 / C#",
           "note": 40,
           "knobs": []
         },
         "v06": {
-          "name": "Deg 6",
+          "name": "Deg 6 / D#",
           "note": 41,
           "knobs": []
         },
         "v07": {
-          "name": "Deg 7",
+          "name": "Deg 7 / --",
           "note": 42,
           "knobs": []
         },
         "v08": {
-          "name": "Deg 8",
+          "name": "Deg 8 / F#",
           "note": 43,
           "knobs": []
         },
         "v09": {
-          "name": "Deg 9",
+          "name": "Deg 9 / 6",
           "note": 44,
           "knobs": []
         },
         "v10": {
-          "name": "Deg 10",
+          "name": "Deg 10 / m7",
           "note": 45,
           "knobs": []
         },
         "v11": {
-          "name": "Deg 11",
+          "name": "Deg 11 / M7",
           "note": 46,
           "knobs": []
         },
         "v12": {
-          "name": "Deg 12",
+          "name": "Deg 12 / 9",
           "note": 47,
           "knobs": []
         },
         "v13": {
-          "name": "Deg 13",
+          "name": "Deg 13 / Dim",
           "note": 48,
           "knobs": []
         },
         "v14": {
-          "name": "Deg 14",
+          "name": "Deg 14 / Min",
           "note": 49,
           "knobs": []
         },
         "v15": {
-          "name": "Deg 15",
+          "name": "Deg 15 / Maj",
           "note": 50,
           "knobs": []
         },
         "v16": {
-          "name": "Deg 16",
+          "name": "Deg 16 / Sus",
           "note": 51,
           "knobs": []
         },
         "v17": {
-          "name": "Inv",
+          "name": "Inv / G",
           "note": 52,
           "knobs": []
         },
         "v18": {
-          "name": "Strum",
+          "name": "Strum / A",
           "note": 53,
           "knobs": []
         },
         "v19": {
-          "name": "Arp",
+          "name": "Arp / B",
           "note": 54,
           "knobs": []
         },
         "v20": {
-          "name": "BassDrop",
+          "name": "BassDrop / C'",
           "note": 55,
           "knobs": []
         },
         "v21": {
-          "name": "Dim",
+          "name": "Dim / G#",
           "note": 56,
           "knobs": []
         },
         "v22": {
-          "name": "m7b5",
+          "name": "m7b5 / A#",
           "note": 57,
           "knobs": []
         },
         "v23": {
-          "name": "Aug",
+          "name": "Aug / --",
           "note": 58,
           "knobs": []
         },
         "v24": {
-          "name": "Dim7",
+          "name": "Dim7 / --",
           "note": 59,
           "knobs": []
         },
         "v25": {
-          "name": "7",
+          "name": "7 / Aug",
           "note": 60,
           "knobs": []
         },
         "v26": {
-          "name": "Maj7",
+          "name": "Maj7 / add11",
           "note": 61,
           "knobs": []
         },
         "v27": {
-          "name": "m7",
+          "name": "m7 / 13",
           "note": 62,
           "knobs": []
         },
         "v28": {
-          "name": "mMaj7",
+          "name": "mMaj7 / Strum",
           "note": 63,
           "knobs": []
         },
         "v29": {
-          "name": "Maj",
+          "name": "Maj / Inv-",
           "note": 64,
           "knobs": []
         },
         "v30": {
-          "name": "Min",
+          "name": "Min / Inv+",
           "note": 65,
           "knobs": []
         },
         "v31": {
-          "name": "Sus2",
+          "name": "Sus2 / Oct-",
           "note": 66,
           "knobs": []
         },
         "v32": {
-          "name": "Sus4",
+          "name": "Sus4 / Oct+",
           "note": 67,
           "knobs": []
         }

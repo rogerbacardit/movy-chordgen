@@ -8,6 +8,12 @@ for r in range(1, 5):
 chords = [["Maj","Min","Sus2","Sus4"],["7","Maj7","m7","mMaj7"],["Dim","m7b5","Aug","Dim7"],["Inv","Strum","Arp","BassDrop"]]
 for i, row in enumerate(chords):
     for c, n in enumerate(row): lab[note_of(4-i, 4+c)] = n
+# layout "piano" (v0.2 grid): each pad name shows "escala / piano"
+piano = {(4,0):"Dim",(4,1):"Min",(4,2):"Maj",(4,3):"Sus",(3,0):"6",(3,1):"m7",(3,2):"M7",(3,3):"9",
+         (4,4):"Inv-",(4,5):"Inv+",(4,6):"Oct-",(4,7):"Oct+",(3,4):"Aug",(3,5):"add11",(3,6):"13",(3,7):"Strum",
+         (2,0):"C#",(2,1):"D#",(2,3):"F#",(2,4):"G#",(2,5):"A#"}
+for c, n in enumerate(["C","D","E","F","G","A","B","C'"]): piano[(1, c)] = n
+plab = {note_of(r, c): n for (r, c), n in piano.items()}
 def E(key, name, short, opts, d=0): return dict(key=key,name=name,short_name=short,type="enum",options_as_string=True,options=opts,default=d)
 def P(key, name, short, mn, mx, d, step=1): return dict(key=key,name=name,short_name=short,type="int",min=mn,max=mx,default=d,step=step)
 knob_params = [
@@ -28,14 +34,15 @@ menu_params = [
   P("inv_cycle","Inv Cycle","INV",0,3,0),
   P("vel_tilt","Velocity Tilt","TILT",-50,50,0,5),
   P("bass_drop","Bass Drop","BD",0,2,0),
+  E("layout","Layout","LAY",["escala","piano"]),
 ]
 params = knob_params + menu_params
 knobs = [p["key"] for p in knob_params]
 levels = {"root": {"name":"Orchid","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
-    levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-"), "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"Orchid","abbrev":"OR","version":"0.3.0",
-     "description":"Orchid chord engine: scale keyboard + chord pads, voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+    levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--"), "note": 36+i, "knobs": []}
+m = {"id":"chordgen","name":"Orchid","abbrev":"OR","version":"0.4.0",
+     "description":"Orchid chord engine: two pad layouts (escala: scale keyboard + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
        "ui_hierarchy":{"pad_layout":"drums","pad_leds_param":"pad_leds","status_text_param":"status_text","levels":levels}},

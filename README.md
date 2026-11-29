@@ -2,13 +2,13 @@
 
 **Manual con imágenes: https://rogerbacardit.github.io/movy-orchid/**
 
-Módulo **MIDI FX** para [Movy](https://github.com/rogerbacardit/movy-brain) en el Ableton Move (Schwung). Es un motor de acordes: los pads de la izquierda son un teclado de escala, los de la derecha son botones de acorde y conmutadores, y los knobs controlan voicing, modo de interpretación (strum, slop, arp, pattern), bajo y FX por CC.
+Módulo **MIDI FX** para [Movy](https://github.com/rogerbacardit/movy-brain) en el Ableton Move (Schwung). Es un motor de acordes con dos distribuciones de pads (parámetro `layout`): **Escala** (teclado de escala a la izquierda, botones de acorde y conmutadores a la derecha) y **Piano** (teclado cromático con botones de calidad y extensión). Los knobs controlan voicing, modo de interpretación (strum, slop, arp, pattern), bajo y FX por CC en las dos.
 
 El nombre visible es **Orchid** (antes ChordGen). El id del módulo, la carpeta y el `dsp.so` siguen siendo `chordgen`, así que las instalaciones existentes (`modules/midi_fx/chordgen`) siguen funcionando.
 
-![Orchid sobre el Ableton Move](docs/img/layout-pads.png)
+![Orchid sobre el Ableton Move, layout Escala](docs/img/layout-escala.png)
 
-*Vista cenital del Move: pads y los 8 encoders son lo único que usa Orchid; el resto de controles (en gris) no se leen. Ilustración generada, proporciones tomadas de la foto de producto de Ableton.*
+*Vista cenital del Move con el layout Escala: pads y los 8 encoders son lo único que usa Orchid; el resto de controles (en gris) no se leen. Ilustración generada, proporciones tomadas de la foto de producto de Ableton.*
 
 ## Requisitos
 
@@ -19,6 +19,19 @@ El nombre visible es **Orchid** (antes ChordGen). El id del módulo, la carpeta 
 ## Pads
 
 4 filas x 8 columnas (fila 1 = abajo), dos mitades de 4x4. Las notas MIDI van de 36 (abajo a la izquierda) a 67.
+
+### Layouts: parámetro `layout`
+
+El parámetro de menú `layout` elige qué hace cada pad. No está en ningún knob: K1-K8 son los mismos en los dos layouts.
+
+| `layout` | Distribución | Historia |
+|----------|--------------|----------|
+| `escala` (por defecto) | teclado de escala + 12 pads de acorde | la de Orchid v0.3 |
+| `piano` | teclado de piano + botones de calidad y extensión | la de ChordGen v0.2 |
+
+Los dos layouts usan el mismo motor: voicing (K1), modos Perform (K2-K4), bajo (K5), Bass Drop, `vel_tilt` y FX funcionan igual. Al cambiar de layout se sueltan todas las notas que suenan, se olvidan los botones mantenidos y los LEDs de los pads pasan a los colores del nuevo layout.
+
+### Layout Escala
 
 **Izquierda, columnas 1-4: teclado de escala.** Grado = (fila-1)*4 + columna; abajo a la izquierda es la tónica (2 octavas y pico de la escala elegida). Sin ningún pad de acorde pulsado toca notas sueltas; con un pad de acorde pulsado, la nota pulsada es la raíz del acorde.
 
@@ -35,6 +48,27 @@ Los pads Strum y Arp fijan el modo Perform (K2): se iluminan cuando ese modo est
 
 Colores de LED: tónica en azul, grados en gris; acordes en amarillo (tríadas), cian (séptimas) y rosa (dim/aug), más brillantes al pulsarlos; tecla activa en blanco; toggles en verde (Strum/Arp) y morado (Bass Drop) cuando están activos. Los colores de la imagen son aproximados.
 
+### Layout Piano
+
+![Orchid sobre el Ableton Move, layout Piano](docs/img/layout-piano.png)
+
+La distribución de ChordGen v0.2, ahora sobre el motor de Orchid:
+
+| fila | col 1 | col 2 | col 3 | col 4 | col 5 | col 6 | col 7 | col 8 |
+|------|-------|-------|-------|-------|-------|-------|-------|-------|
+| 4 (arriba) | Dim | Min | Maj | Sus | Inv- | Inv+ | Oct- | Oct+ |
+| 3 | 6 | m7 | M7 | 9 | Aug | add11 | 13 | Strum |
+| 2 | C# | D# | -- | F# | G# | A# | -- | -- |
+| 1 (abajo) | C | D | E | F | G | A | B | C' |
+
+* **Filas 1-2: teclado de piano**, teclas blancas abajo y negras encima. Con `octave` = 0 va de C3 (nota 48) a C4; `root` y `scale` no se usan en este layout. Los tres pads `--` no hacen nada (LED apagado).
+* **Calidades (mantener):** Dim 0,3,6 · Min 0,3,7 · Maj 0,4,7 · Sus 0,5,7 · Aug 0,4,8. Si hay varias pulsadas manda Sus > Dim > Min > Aug > Maj. Sin calidad ni extensión, la tecla toca una nota suelta.
+* **Extensiones (mantener, se combinan):** 6 (+9 semitonos), m7 (+10), M7 (+11), 9 (+14), add11 (+17), 13 (+21). Una extensión sin calidad usa Maj. M7 gana a m7; Sus + 9 = sus2; Dim + 6 = dim7; Dim + m7 = m7b5.
+* **Inv- / Inv+** bajan o suben `inv_cycle` (0-3); **Oct- / Oct+** bajan o suben `octave` (-3..3). **Strum** activa o desactiva el modo strum, igual que el pad Strum del layout Escala.
+* Cambiar calidad, extensión, inversión u octava con teclas mantenidas revoicea en el sitio.
+
+Colores de LED: teclas en gris claro y en blanco al pulsarlas (las negras se iluminan igual que las blancas); Dim rosa, Min azul, Maj amarillo, Sus lima, Aug naranja; extensiones en cian; todos más brillantes al mantenerlos. Inv-/Inv+ se iluminan si la inversión no es 0, Oct-/Oct+ en morado si la octava no es 0, y Strum en verde cuando está activo.
+
 ## Knobs
 
 ![Mapa de knobs](docs/img/knob-map.png)
@@ -50,7 +84,7 @@ Colores de LED: tónica en azul, grados en gris; acordes en amarillo (tríadas),
 | K7 | fx_amount | 0-100% a CC 0-127, suavizado, máx. 30 CC/s; el tipo anterior vuelve a 0 |
 | K8 | detune | 0-25 cents. **Solo parámetro, no implementado** (ver límites) |
 
-Parámetros solo de menú: `octave` (-3..3), `root` (C..B), `scale` (major, minor, dorian, mixolydian, harm minor), `bpm` (40-240, se usa si no hay MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`.
+Parámetros solo de menú: `octave` (-3..3), `root` (C..B), `scale` (major, minor, dorian, mixolydian, harm minor), `bpm` (40-240, se usa si no hay MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`, `layout` (escala, piano).
 
 ## Pantalla
 
@@ -85,4 +119,4 @@ Después, carga Orchid como MIDI FX 1 de una pista de Movy.
     make arm                             # cross-compila para el Move
     python3 scripts/gen-module-json.py   # regenera module.json
 
-Versión actual: 0.3.0.
+Versión actual: 0.4.0 (añade el parámetro `layout`; v0.3 = layout Escala, v0.2 = layout Piano).

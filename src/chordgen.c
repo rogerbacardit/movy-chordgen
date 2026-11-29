@@ -10,6 +10,14 @@
  *     row 2: Dim   m7b5   Aug    Dim7
  *     row 1: Inv   Strum  Arp    BassDrop      (toggles)
  *
+ * Param "layout" picks the pad layout: "escala" (above, v0.3) or "piano" (the v0.2 ChordGen grid,
+ * driving the same engine - voicing, perform modes, bass, bass drop, FX all still apply):
+ *   row 4: Dim Min Maj Sus | Inv- Inv+ Oct- Oct+     (qualities held; Inv/Oct step on press)
+ *   row 3: 6   m7  M7  9   | Aug  add11 13  Strum    (extensions held; Aug = quality; Strum toggle)
+ *   row 2: C#  D#  --  F#  | G#   A#   --   --       (black keys)
+ *   row 1: C   D   E   F   | G    A    B    C'       (white keys, C = C3 + 12*octave; root/scale ignored)
+ * Switching layout releases every held note and clears held buttons.
+ *
  * All MIDI leaves through one event queue; at most 16 messages are returned per call
  * (process_midi / tick), the rest wait for the next call. Every note-on is tracked with a
  * per-(channel,note) refcount so matching note-offs are always produced.
@@ -23,14 +31,18 @@
 #define NPADS 32
 #define NOTE_BASE 36
 #define KEY_BASE 48          /* C3: note of scale degree 0 at octave 0, root C */
-#define MAXN 8
+#define MAXN 10          /* up to 8 chord tones (piano extensions) + bass */
 #define MAXPEND 128
 #define QMAX 1024
 #define QRESERVE 64          /* note-ons need this much free queue; note-offs may use it */
 #define OUT_CAP MIDI_FX_MAX_OUT_MSGS
 #define FX_HZ 30
 
-enum { R_NONE, R_KEY, R_CHORD, R_INV, R_STRUM, R_ARP, R_BDROP };
+enum { R_NONE, R_KEY, R_CHORD, R_INV, R_STRUM, R_ARP, R_BDROP,
+       R_PKEY, R_QUAL, R_EXT, R_INVM, R_INVP, R_OCTM, R_OCTP };      /* R_PKEY.. : piano layout */
+enum { LAY_ESCALA, LAY_PIANO, NLAY };
+enum { Q_DIM, Q_MIN, Q_MAJ, Q_SUS, Q_AUG, NQ };
+enum { E_6, E_M7M, E_M7, E_9, E_11, E_13, NEXT };   /* E_M7M = minor 7th ("m7"), E_M7 = major 7th ("M7") */
 enum { M_OFF, M_STRUM, M_SLOP, M_ARP, M_PATTERN };
 
 typedef struct { int role, arg; } pad_t;
@@ -55,7 +67,7 @@ static const int FX_CC[5] = { 91, 93, 94, 95, 77 };
 
 static int note_of(int row, int col) { return NOTE_BASE + (row - 1) * 4 + (col % 4) + 16 * (col / 4); }
 
-static pad_t g_pads[NPADS];
+static pad_t g_pads[NLAY][NPADS];
 static int g_pads_init;
 
 static void init_pads(void) {
@@ -63,17 +75,27 @@ static void init_pads(void) {
     memset(g_pads, 0, sizeof g_pads);
     for (int r = 1; r <= 4; r++)
         for (int c = 0; c < 8; c++) {
-            pad_t *p = &g_pads[note_of(r, c) - NOTE_BASE];
+            pad_t *p = &g_pads[LAY_ESCALA][note_of(r, c) - NOTE_BASE];
             if (c < 4) *p = (pad_t){ R_KEY, (r - 1) * 4 + c };
             else if (r >= 2) *p = (pad_t){ R_CHORD, (4 - r) * 4 + (c - 4) };
             else *p = (pad_t){ R_INV + (c - 4), 0 };
         }
+#define SET(r, c, ro, a) g_pads[LAY_PIANO][note_of(r, c) - NOTE_BASE] = (pad_t){ ro, a }
+    SET(4,0,R_QUAL,Q_DIM); SET(4,1,R_QUAL,Q_MIN); SET(4,2,R_QUAL,Q_MAJ); SET(4,3,R_QUAL,Q_SUS);
+    SET(3,0,R_EXT,E_6);    SET(3,1,R_EXT,E_M7M);  SET(3,2,R_EXT,E_M7);   SET(3,3,R_EXT,E_9);
+    SET(4,4,R_INVM,0); SET(4,5,R_INVP,0); SET(4,6,R_OCTM,0); SET(4,7,R_OCTP,0);
+    SET(3,4,R_QUAL,Q_AUG); SET(3,5,R_EXT,E_11); SET(3,6,R_EXT,E_13); SET(3,7,R_STRUM,0);
+    static const int white[8] = { 0, 2, 4, 5, 7, 9, 11, 12 };
+    for (int c = 0; c < 8; c++) SET(1, c, R_PKEY, white[c]);
+    SET(2,0,R_PKEY,1); SET(2,1,R_PKEY,3); SET(2,3,R_PKEY,6); SET(2,4,R_PKEY,8); SET(2,5,R_PKEY,10);
+#undef SET
     g_pads_init = 1;
 }
 
 typedef struct {
     int active, chan, vel, deg;
-    int chord;                     /* chord table index or -1 (melodic) */
+    int chord;                     /* >= 0 chord (escala: CH index), -1 melodic */
+    char sfx[24];                  /* chord name suffix */
     int rootn, inv;                /* pressed root note (folded), effective inversion count */
     int n, nc;                     /* total voices, chord voices (rest = bass) */
     uint8_t note[MAXN], sounded[MAXN];
@@ -87,7 +109,8 @@ typedef struct { const char *key, *label; size_t off; int lo, hi, def; const cha
 
 typedef struct {
     int voicing, mode, rate, ctx, bass, fx_type, fx_amount, detune;     /* K1..K8 */
-    int octave, root, scale, bpm, inv_cycle, vel_tilt, bass_drop;       /* menu / toggles */
+    int octave, root, scale, bpm, inv_cycle, vel_tilt, bass_drop, layout; /* menu / toggles */
+    int q_held[NQ], e_held[NEXT];                                       /* piano: held buttons */
     int stack[12], nstack;                                              /* held chord pads */
     int pad_down[NPADS];
     key_t_ ky[NPADS];
@@ -111,6 +134,7 @@ static const char *const O_BASS[] = { "off", "unison", "-1 oct", "-2 oct" };
 static const char *const O_FX[] = { "reverb", "chorus", "delay", "phaser", "drive" };
 static const char *const O_ROOT[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
 static const char *const O_SCALE[] = { "major", "minor", "dorian", "mixolydian", "harm minor" };
+static const char *const O_LAYOUT[] = { "escala", "piano" };
 #define F(f) offsetof(inst_t, f)
 static const prm_t PRM[] = {
     { "voicing",   "Voicing",  F(voicing),   0, 5,   0,   O_VOI },
@@ -128,6 +152,7 @@ static const prm_t PRM[] = {
     { "inv_cycle", "Inv cycle",F(inv_cycle), 0, 3,   0,   NULL },
     { "vel_tilt",  "Vel tilt", F(vel_tilt),  -50, 50, 0,  NULL },
     { "bass_drop", "Bass drop",F(bass_drop), 0, 2,   0,   NULL },
+    { "layout",    "Layout",   F(layout),    0, 1,   0,   O_LAYOUT },
 };
 #undef F
 #define NPRM ((int)(sizeof PRM / sizeof PRM[0]))
@@ -231,16 +256,118 @@ void orchid_voice(int *m, int n, int inv, int form) {
 
 static int scale_note(int scale, int deg) { return 12 * (deg / 7) + SCALES[scale][deg % 7]; }
 
+/* Piano layout (v0.2 rules): chord from the held quality/extension buttons. Returns the
+ * number of intervals (1 = single note) and writes the name suffix. */
+static int piano_chord(const inst_t *I, int *iv, char *sfx, int sl) {
+    int any_ext = 0;
+    for (int e = 0; e < NEXT; e++) any_ext |= I->e_held[e];
+    int q = -1;                       /* priority Sus > Dim > Min > Aug > Maj */
+    if (I->q_held[Q_SUS]) q = Q_SUS;
+    else if (I->q_held[Q_DIM]) q = Q_DIM;
+    else if (I->q_held[Q_MIN]) q = Q_MIN;
+    else if (I->q_held[Q_AUG]) q = Q_AUG;
+    else if (I->q_held[Q_MAJ]) q = Q_MAJ;
+    else if (any_ext) q = Q_MAJ;
+    sfx[0] = 0;
+    iv[0] = 0;
+    if (q < 0) return 1;
+
+    int e6 = I->e_held[E_6], m7 = I->e_held[E_M7M], M7 = I->e_held[E_M7], e9 = I->e_held[E_9];
+    int e11 = I->e_held[E_11], e13 = I->e_held[E_13];
+    if (M7) m7 = 0;                                       /* M7 wins over m7 */
+    int sev = M7 || m7;
+    int third, fifth;
+    switch (q) {
+    case Q_DIM: third = 3; fifth = 6; break;
+    case Q_MIN: third = 3; fifth = 7; break;
+    case Q_SUS: third = 5; fifth = 7; break;
+    case Q_AUG: third = 4; fifth = 8; break;
+    default:    third = 4; fifth = 7; break;
+    }
+    int n = 0;
+    iv[n++] = 0;
+    int sus2 = (q == Q_SUS && e9 && !sev);               /* Sus+9 = sus2 (4th replaced) */
+    iv[n++] = sus2 ? 2 : third;
+    iv[n++] = fifth;
+    int dim7 = (q == Q_DIM && e6 && !sev);
+    int add6 = e6 && !dim7;
+    if (dim7)                  iv[n++] = 9;
+    else if (q == Q_DIM && m7) iv[n++] = 10;              /* half diminished */
+    else if (sev)              iv[n++] = M7 ? 11 : 10;
+    if (add6)                  iv[n++] = 9;
+    if (e9 && !sus2)           iv[n++] = 14;
+    if (e11)                   iv[n++] = 17;
+    if (e13)                   iv[n++] = 21;
+
+    char nm[24] = "";
+    switch (q) {
+    case Q_MAJ:
+        if (M7)       snprintf(nm, sizeof nm, "%s", e9 ? "maj9" : "maj7");
+        else if (m7)  snprintf(nm, sizeof nm, "%s", e9 ? "9" : "7");
+        else if (e6)  snprintf(nm, sizeof nm, "%s", e9 ? "6/9" : "6");
+        else if (e9)  snprintf(nm, sizeof nm, "add9");
+        add6 = add6 && sev;
+        break;
+    case Q_MIN:
+        if (M7)       snprintf(nm, sizeof nm, "%s", e9 ? "mMaj9" : "mMaj7");
+        else if (m7)  snprintf(nm, sizeof nm, "%s", e9 ? "m9" : "m7");
+        else if (e6)  snprintf(nm, sizeof nm, "%s", e9 ? "m6/9" : "m6");
+        else if (e9)  snprintf(nm, sizeof nm, "madd9");
+        else          snprintf(nm, sizeof nm, "m");
+        add6 = add6 && sev;
+        break;
+    case Q_DIM:
+        if (dim7)     snprintf(nm, sizeof nm, "dim7");
+        else if (m7)  snprintf(nm, sizeof nm, "%s", e9 ? "m9b5" : "m7b5");
+        else if (M7)  snprintf(nm, sizeof nm, "dimM7");
+        else          snprintf(nm, sizeof nm, "dim");
+        if (e9 && !m7) strncat(nm, "add9", sizeof nm - strlen(nm) - 1);
+        add6 = add6 && sev;
+        break;
+    case Q_SUS:
+        if (sus2)     snprintf(nm, sizeof nm, "%s", e6 ? "6sus2" : "sus2");
+        else if (M7)  snprintf(nm, sizeof nm, "%s", e9 ? "maj9sus4" : "maj7sus4");
+        else if (m7)  snprintf(nm, sizeof nm, "%s", e9 ? "9sus4" : "7sus4");
+        else if (e6)  snprintf(nm, sizeof nm, "6sus4");
+        else          snprintf(nm, sizeof nm, "sus4");
+        add6 = 0;
+        break;
+    default: /* aug */
+        if (M7)       snprintf(nm, sizeof nm, "maj7#5");
+        else if (m7)  snprintf(nm, sizeof nm, "aug7");
+        else          snprintf(nm, sizeof nm, "aug");
+        if (e6) strncat(nm, "6", sizeof nm - strlen(nm) - 1);
+        if (e9) strncat(nm, "add9", sizeof nm - strlen(nm) - 1);
+        add6 = 0;
+        break;
+    }
+    if (add6) strncat(nm, "add6", sizeof nm - strlen(nm) - 1);
+    if (e11) strncat(nm, "add11", sizeof nm - strlen(nm) - 1);
+    if (e13) strncat(nm, sev ? "(13)" : "add13", sizeof nm - strlen(nm) - 1);
+    snprintf(sfx, sl, "%s", nm);
+    return n;
+}
+
 static int active_chord(const inst_t *I) { return I->nstack ? I->stack[I->nstack - 1] : -1; }
 
 static void key_build(inst_t *I, key_t_ *K) {
-    int root = fold(KEY_BASE + I->root + 12 * I->octave + scale_note(I->scale, K->deg));
-    int ch = active_chord(I);
+    int piano = I->layout == LAY_PIANO;
+    int root = piano ? fold(KEY_BASE + 12 * I->octave + K->deg)          /* deg = semitone 0..12 */
+                     : fold(KEY_BASE + I->root + 12 * I->octave + scale_note(I->scale, K->deg));
+    int m[MAXN], n, ch;
     memset(K->note, 0, sizeof K->note); memset(K->sounded, 0, sizeof K->sounded);
+    K->sfx[0] = 0;
+    if (piano) {
+        n = piano_chord(I, m, K->sfx, sizeof K->sfx);
+        ch = n > 1 ? 0 : -1;
+    } else {
+        ch = active_chord(I);
+        n = ch >= 0 ? CH[ch].n : 1;
+        if (ch >= 0) { snprintf(K->sfx, sizeof K->sfx, "%s", CH[ch].sfx); for (int i = 0; i < n; i++) m[i] = CH[ch].iv[i]; }
+    }
     K->chord = ch; K->rootn = root; K->inv = 0;
     if (ch < 0) { K->note[0] = (uint8_t)root; K->n = K->nc = 1; return; }
-    int m[MAXN], n = CH[ch].n;
-    for (int i = 0; i < n; i++) m[i] = root + CH[ch].iv[i];
+    for (int i = 0; i < n; i++) m[i] += root;
     int inv = I->inv_cycle + (I->voicing == 1 ? 1 : I->voicing == 2 ? 2 : 0);
     orchid_voice(m, n, inv, I->voicing);
     K->inv = inv;
@@ -320,7 +447,7 @@ static void bump_status(inst_t *I, const char *txt) {
 }
 static void name_status(inst_t *I, const key_t_ *K) {
     char nm[40];
-    snprintf(nm, sizeof nm, "%s%s", NOTE_NAMES[K->rootn % 12], K->chord >= 0 ? CH[K->chord].sfx : "");
+    snprintf(nm, sizeof nm, "%s%s", NOTE_NAMES[K->rootn % 12], K->chord >= 0 ? K->sfx : "");
     if (K->chord >= 0 && K->inv > 0) {
         size_t l = strlen(nm);
         snprintf(nm + l, sizeof nm - l, " /%d", K->inv);
@@ -332,7 +459,7 @@ static void key_press(inst_t *I, int pad, int chan, int vel) {
     key_release(I, pad);
     key_t_ *K = &I->ky[pad];
     memset(K, 0, sizeof *K);
-    K->active = 1; K->chan = chan & 15; K->vel = vel; K->deg = g_pads[pad].arg;
+    K->active = 1; K->chan = chan & 15; K->vel = vel; K->deg = g_pads[I->layout][pad].arg;
     I->last_chan = K->chan;
     key_build(I, K);
     key_trigger(I, pad);
@@ -439,10 +566,10 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
         return q_drain(I, out, lens, max);
     }
     int pad = m[1] - NOTE_BASE, down = (st == 0x90 && m[2] > 0);
-    pad_t d = g_pads[pad];
+    pad_t d = g_pads[I->layout][pad];
     I->pad_down[pad] = down;
     switch (d.role) {
-    case R_KEY:
+    case R_KEY: case R_PKEY:
         if (down) key_press(I, pad, m[0] & 15, m[2]); else key_release(I, pad);
         break;
     case R_CHORD:
@@ -454,6 +581,22 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     case R_STRUM: if (down) set_mode(I, I->mode == M_STRUM ? M_OFF : M_STRUM); break;
     case R_ARP:   if (down) set_mode(I, I->mode == M_ARP ? M_OFF : M_ARP); break;
     case R_BDROP: if (down) { I->bass_drop = (I->bass_drop + 1) % 3; revoice_held(I); } break;
+    case R_QUAL:  I->q_held[d.arg] = down; revoice_held(I); break;
+    case R_EXT:   I->e_held[d.arg] = down; revoice_held(I); break;
+    case R_INVM: case R_INVP:
+        if (down) {
+            int v = clampi(I->inv_cycle + (d.role == R_INVP ? 1 : -1), 0, 3);
+            if (v != I->inv_cycle) { I->inv_cycle = v; revoice_held(I); }
+            char b[40]; snprintf(b, sizeof b, "Inv: %d", I->inv_cycle); bump_status(I, b);
+        }
+        break;
+    case R_OCTM: case R_OCTP:
+        if (down) {
+            int v = clampi(I->octave + (d.role == R_OCTP ? 1 : -1), -3, 3);
+            if (v != I->octave) { I->octave = v; revoice_held(I); }
+            char b[40]; snprintf(b, sizeof b, "Octave: %d", I->octave); bump_status(I, b);
+        }
+        break;
     default: break;
     }
     return q_drain(I, out, lens, max);
@@ -516,6 +659,15 @@ static void set_one(inst_t *I, const char *k, const char *v, int notify) {
         int nv = clampi(parse_val(p, v), p->lo, p->hi), old = PV(I, p);
         if (nv == old) return;
         if (!strcmp(k, "mode")) { PV(I, p) = nv; restart_held(I); }
+        else if (!strcmp(k, "layout")) {
+            panic_all(I);                               /* release held notes, then forget held buttons */
+            I->nstack = 0;
+            memset(I->q_held, 0, sizeof I->q_held); memset(I->e_held, 0, sizeof I->e_held);
+            memset(I->pad_down, 0, sizeof I->pad_down);
+            PV(I, p) = nv;
+            if (notify) { char b[40]; snprintf(b, sizeof b, "Layout: %s", O_LAYOUT[nv]); bump_status(I, b); }
+            return;
+        }
         else {
             PV(I, p) = nv;
             if (!strcmp(k, "voicing") || !strcmp(k, "bass") || !strcmp(k, "octave") || !strcmp(k, "root") ||
@@ -555,8 +707,17 @@ enum { L_OFF = 0, L_ORANGE = 3, L_YELLOW = 7, L_BRIGHT_YELLOW = 8, L_LIME = 9, L
        L_WHITE = 120 };
 
 static int pad_color(const inst_t *I, int pad) {
-    pad_t d = g_pads[pad];
+    pad_t d = g_pads[I->layout][pad];
     switch (d.role) {
+    case R_PKEY: return I->ky[pad].active ? L_WHITE : L_LIGHT_GREY;    /* black keys lit like white ones */
+    case R_QUAL: {
+        static const int br[NQ] = { L_PINK, L_BLUE, L_YELLOW, L_LIME, L_ORANGE };
+        static const int di[NQ] = { 115, 99, 77, 81, 72 };
+        return I->q_held[d.arg] ? br[d.arg] : di[d.arg];
+    }
+    case R_EXT:   return I->e_held[d.arg] ? L_CYAN : 92;
+    case R_INVM: case R_INVP: return I->inv_cycle ? L_BRIGHT_YELLOW : 74;
+    case R_OCTM: case R_OCTP: return I->octave ? L_PURPLE : L_DARK_GREY;
     case R_KEY: {
         int root = (d.arg % 7) == 0;
         if (I->ky[pad].active) return L_WHITE;
