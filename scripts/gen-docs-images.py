@@ -109,7 +109,7 @@ def move(c,ox,oy,pads=True,k_labels=True,layout='escala'):
                 c.t((x+w/2-17,y+h/2-9),str(n),F(M,11),(60,60,60) if tc[0]<100 else (170,170,170))
 # ---------- image 1: whole Move
 W,H=1860,1130
-c=C(W,H); c.t((W/2,36),"Orchid on the Ableton Move - layout \"escala\" (default, v0.3)",F(AB,30))
+c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"escala\" (default, v0.3)",F(AB,30))
 c.t((W/2,68),"Layout traced from Ableton's product photo; labels from chordgen source. Pad notes 36-67, row 1 = bottom.",F(A,17),DIM)
 ox,oy=100,140
 move(c,ox,oy)
@@ -130,12 +130,12 @@ sw(ox+560,ly+68,tuple(int(v*.8) for v in CH[2]),"Dim / Aug (Dim m7b5 Aug Dim7)")
 sw(ox+1130,ly,(205,185,45),"INV: cycle inversion 0-3")
 sw(ox+1130,ly+34,(70,76,86),"STRUM / ARP / BASS DROP toggles")
 sw(ox+1130,ly+68,ACC,"Knobs K1-K8: parameters (see knob map)")
-sw(ox,ly+68,GREY,"Grey: not read by Orchid (buttons, wheel, steps)",(80,80,84))
+sw(ox,ly+68,GREY,"Grey: not read by ChordGen (buttons, wheel, steps)",(80,80,84))
 c.t((ox,ly+110),"Chord pads: hold = momentary, last pressed wins. Small number = pad MIDI note. Pad colours approximate.",F(A,15),DIM,"lm")
 c.save(OUT+"layout-escala.png")
 # ---------- image 1b: piano layout
 W,H=1860,1130
-c=C(W,H); c.t((W/2,36),"Orchid on the Ableton Move - layout \"piano\" (v0.2 ChordGen grid)",F(AB,30))
+c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"piano\" (v0.2 grid)",F(AB,30))
 c.t((W/2,68),"Layout traced from Ableton's product photo; labels from chordgen source. Pad notes 36-67, row 1 = bottom.",F(A,17),DIM)
 ox,oy=100,140
 move(c,ox,oy,layout='piano')
@@ -152,7 +152,7 @@ c.t((ox,ly+110),"No quality held = single note; extension alone = Maj. Sus+9 = s
 c.save(OUT+"layout-piano.png")
 # ---------- image 2: knob map
 W,H=1860,640
-c=C(W,H); c.t((W/2,36),"Orchid - the eight encoders (K1-K8)",F(AB,30))
+c=C(W,H); c.t((W/2,36),"ChordGen - the eight encoders (K1-K8)",F(AB,30))
 c.t((W/2,66),"Top edge of the Move: eight encoders above the pad columns, volume encoder at the top right.",F(A,17),DIM)
 ox,oy=100,120
 body_h=215
@@ -184,8 +184,8 @@ def oled(txt):
     f=ImageFont.truetype(M,13); d.text((64,32),txt,font=f,fill=1,anchor="mm"); return im
 TW,TH=860,420
 W=TW*2+80; H=100+3*(TH+30)+10
-c=C(W,H); c.t((W/2,36),"Orchid status text on the Move's 128x64 OLED (simulated)",F(AB,30))
-c.t((W/2,66),"Orchid only exposes a status_text string; Movy draws it. Pixel font and position here are simulated, not a device capture.",F(A,16),DIM)
+c=C(W,H); c.t((W/2,36),"ChordGen status text on the Move's 128x64 OLED (simulated)",F(AB,30))
+c.t((W/2,66),"ChordGen only exposes a status_text string; Movy draws it. Pixel font and position here are simulated, not a device capture.",F(A,16),DIM)
 for i,(txt,cap) in enumerate(sc):
     tx=30+(i%2)*(TW+20); ty=100+(i//2)*(TH+30)
     c.rr([tx,ty,tx+TW,ty+TH],16,fill=BODY,outline=(70,70,75),width=2)

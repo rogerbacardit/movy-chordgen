@@ -1,5 +1,5 @@
 /*
- * Orchid (module id "chordgen") - Schwung MIDI FX for Ableton Move, Movy drums pad layout.
+ * ChordGen (module id "chordgen") - Schwung MIDI FX for Ableton Move, Movy drums pad layout.
  *
  * Pads (notes 36..67, note_of(row,col) = 36 + (row-1)*4 + (col%4) + 16*(col/4),
  * row 1 = bottom, col 0..7). Two 4x4 halves:
@@ -238,8 +238,8 @@ static void panic_all(inst_t *I) {
 static int cmp_int(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
 
 /* inv rotations, then voicing form (3 open, 4 drop2, 5 spread). m sorted in/out. */
-void orchid_voice(int *m, int n, int inv, int form);
-void orchid_voice(int *m, int n, int inv, int form) {
+void chordgen_voice(int *m, int n, int inv, int form);
+void chordgen_voice(int *m, int n, int inv, int form) {
     qsort(m, n, sizeof *m, cmp_int);
     if (n < 2) return;
     for (int k = 0; k < inv; k++) {
@@ -369,7 +369,7 @@ static void key_build(inst_t *I, key_t_ *K) {
     if (ch < 0) { K->note[0] = (uint8_t)root; K->n = K->nc = 1; return; }
     for (int i = 0; i < n; i++) m[i] += root;
     int inv = I->inv_cycle + (I->voicing == 1 ? 1 : I->voicing == 2 ? 2 : 0);
-    orchid_voice(m, n, inv, I->voicing);
+    chordgen_voice(m, n, inv, I->voicing);
     K->inv = inv;
     if (I->bass_drop) {                              /* lowest root-pitch-class tone down 1/2 octaves */
         for (int i = 0; i < n; i++)

@@ -1,4 +1,4 @@
-/* Host test: dlopen the .so and exercise Orchid (voicing math, clamping, hanging notes, modes, FX, clock). */
+/* Host test: dlopen the .so and exercise ChordGen (voicing math, clamping, hanging notes, modes, FX, clock). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

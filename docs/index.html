@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orchid - MIDI FX de acordes para Movy</title>
-<meta name="description" content="Orchid: motor de acordes MIDI FX para Movy en el Ableton Move.">
+<title>ChordGen - MIDI FX de acordes para Movy</title>
+<meta name="description" content="ChordGen: motor de acordes MIDI FX para Movy en el Ableton Move.">
 <style>
 :root{--bg:#fff;--fg:#1b1d22;--dim:#5a606c;--card:#f3f4f7;--line:#dcdfe5;--acc:#6b3fd1}
 @media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e8eaee;--dim:#98a0ae;--card:#1d2026;--line:#2c3038;--acc:#a98cff}}
@@ -23,9 +23,9 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 </head>
 <body>
 <main>
-<h1>Orchid</h1>
+<h1>ChordGen</h1>
 <p class="lead">Motor de acordes MIDI FX para <a href="https://github.com/rogerbacardit/movy-brain">Movy</a> en el Ableton Move (Schwung). Dos layouts de pads (Escala y Piano) y knobs para voicing, strum, arp, bajo y FX.</p>
-<p><a href="https://github.com/rogerbacardit/movy-orchid">Repositorio en GitHub</a> &middot; versión 0.4.0 &middot; id del módulo <code>chordgen</code> (antes ChordGen)</p>
+<p><a href="https://github.com/rogerbacardit/movy-chordgen">Repositorio en GitHub</a> &middot; versión 0.4.0 &middot; id del módulo <code>chordgen</code></p>
 
 <h2>Requisitos</h2>
 <ul>
@@ -38,14 +38,14 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <p>4 filas x 8 columnas (fila 1 = abajo), notas MIDI 36 a 67. El parámetro de menú <code>layout</code> elige qué hace cada pad; no está en ningún knob, así que K1-K8 son iguales en los dos layouts.</p>
 <div class="table"><table>
 <tr><th><code>layout</code></th><th>Distribución</th><th>Historia</th></tr>
-<tr><td><code>escala</code> (por defecto)</td><td>teclado de escala + 12 pads de acorde</td><td>la de Orchid v0.3</td></tr>
+<tr><td><code>escala</code> (por defecto)</td><td>teclado de escala + 12 pads de acorde</td><td>la de ChordGen v0.3</td></tr>
 <tr><td><code>piano</code></td><td>teclado de piano + botones de calidad y extensión</td><td>la de ChordGen v0.2</td></tr>
 </table></div>
 <p>Los dos usan el mismo motor: voicing, modos Perform, bajo, Bass Drop, <code>vel_tilt</code> y FX funcionan igual. Al cambiar de layout se sueltan todas las notas que suenan, se olvidan los botones mantenidos y los LEDs pasan a los colores del nuevo layout.</p>
 
 <h3>Layout Escala</h3>
-<figure><img src="img/layout-escala.png" alt="Vista cenital del Ableton Move con el layout Escala de Orchid sobre pads y encoders" width="1860" height="1130">
-<figcaption>Vista cenital del Move (proporciones tomadas de la foto de producto de Ableton). Los controles en gris no los usa Orchid: solo leen pads (notas 36-67, fila 1 = abajo) y los 8 encoders. El número pequeño es la nota MIDI del pad; colores aproximados.</figcaption></figure>
+<figure><img src="img/layout-escala.png" alt="Vista cenital del Ableton Move con el layout Escala de ChordGen sobre pads y encoders" width="1860" height="1130">
+<figcaption>Vista cenital del Move (proporciones tomadas de la foto de producto de Ableton). Los controles en gris no los usa ChordGen: solo leen pads (notas 36-67, fila 1 = abajo) y los 8 encoders. El número pequeño es la nota MIDI del pad; colores aproximados.</figcaption></figure>
 <p><strong>Izquierda (4x4): teclado de escala.</strong> Grado = (fila-1)*4 + columna; abajo a la izquierda es la tónica. Sin pad de acorde pulsado toca notas sueltas; con uno pulsado, la nota es la raíz del acorde.</p>
 <p><strong>Derecha (4x4): acordes</strong> (mantener = momentáneo, manda el último pulsado).</p>
 <div class="table"><table>
@@ -58,8 +58,8 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <p>Strum y Arp fijan el modo Perform (K2): se iluminan cuando están activos y al pulsarlos otra vez vuelve a Off. Cambiar acorde, voicing o bajo con teclas mantenidas revoicea en el sitio, y las notas compartidas siguen sonando.</p>
 
 <h3>Layout Piano</h3>
-<figure><img src="img/layout-piano.png" alt="Vista cenital del Ableton Move con el layout Piano de Orchid: teclado de piano abajo y botones de calidad y extensión arriba" width="1860" height="1130">
-<figcaption>La distribución de ChordGen v0.2 sobre el motor de Orchid. Las teclas negras se iluminan igual que las blancas; colores aproximados.</figcaption></figure>
+<figure><img src="img/layout-piano.png" alt="Vista cenital del Ableton Move con el layout Piano de ChordGen: teclado de piano abajo y botones de calidad y extensión arriba" width="1860" height="1130">
+<figcaption>La distribución de la v0.2 sobre el motor actual. Las teclas negras se iluminan igual que las blancas; colores aproximados.</figcaption></figure>
 <div class="table"><table>
 <tr><th>Fila</th><th>Col 1</th><th>Col 2</th><th>Col 3</th><th>Col 4</th><th>Col 5</th><th>Col 6</th><th>Col 7</th><th>Col 8</th></tr>
 <tr><td>4 (arriba)</td><td>Dim</td><td>Min</td><td>Maj</td><td>Sus</td><td>Inv-</td><td>Inv+</td><td>Oct-</td><td>Oct+</td></tr>
@@ -92,7 +92,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 
 <h2>Pantalla</h2>
 <p>El módulo expone <code>status_text</code> y Movy lo muestra: el nombre del acorde (p. ej. <code>Cm7 /1</code>) al pulsar una tecla, y <code>Nombre: valor</code> al mover un knob.</p>
-<figure><img src="img/status-screen.png" alt="Textos de estado de Orchid en la pantalla OLED de 128x64 del Move" width="1800" height="1460">
+<figure><img src="img/status-screen.png" alt="Textos de estado de ChordGen en la pantalla OLED de 128x64 del Move" width="1800" height="1460">
 <figcaption>Render simulado generado desde el código; no es una captura del dispositivo. La fuente y la posición del texto las decide Movy.</figcaption></figure>
 
 <h2>Tempo</h2>
@@ -102,7 +102,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <pre>make arm
 tar -xzf build/chordgen-module.tar.gz
 scp -r chordgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/</pre>
-<p>Después carga Orchid como MIDI FX 1 de una pista de Movy.</p>
+<p>Después carga ChordGen como MIDI FX 1 de una pista de Movy.</p>
 
 <h2>Límites</h2>
 <div class="note"><ul>

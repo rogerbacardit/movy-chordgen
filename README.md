@@ -1,14 +1,14 @@
-# Orchid
+# ChordGen
 
-**Manual con imágenes: https://rogerbacardit.github.io/movy-orchid/**
+**Manual con imágenes: https://rogerbacardit.github.io/movy-chordgen/**
 
 Módulo **MIDI FX** para [Movy](https://github.com/rogerbacardit/movy-brain) en el Ableton Move (Schwung). Es un motor de acordes con dos distribuciones de pads (parámetro `layout`): **Escala** (teclado de escala a la izquierda, botones de acorde y conmutadores a la derecha) y **Piano** (teclado cromático con botones de calidad y extensión). Los knobs controlan voicing, modo de interpretación (strum, slop, arp, pattern), bajo y FX por CC en las dos.
 
-El nombre visible es **Orchid** (antes ChordGen). El id del módulo, la carpeta y el `dsp.so` siguen siendo `chordgen`, así que las instalaciones existentes (`modules/midi_fx/chordgen`) siguen funcionando.
+El id del módulo, la carpeta y el `dsp.so` siguen siendo `chordgen`, así que las instalaciones existentes (`modules/midi_fx/chordgen`) siguen funcionando.
 
-![Orchid sobre el Ableton Move, layout Escala](docs/img/layout-escala.png)
+![ChordGen sobre el Ableton Move, layout Escala](docs/img/layout-escala.png)
 
-*Vista cenital del Move con el layout Escala: pads y los 8 encoders son lo único que usa Orchid; el resto de controles (en gris) no se leen. Ilustración generada, proporciones tomadas de la foto de producto de Ableton.*
+*Vista cenital del Move con el layout Escala: pads y los 8 encoders son lo único que usa ChordGen; el resto de controles (en gris) no se leen. Ilustración generada, proporciones tomadas de la foto de producto de Ableton.*
 
 ## Requisitos
 
@@ -26,7 +26,7 @@ El parámetro de menú `layout` elige qué hace cada pad. No está en ningún kn
 
 | `layout` | Distribución | Historia |
 |----------|--------------|----------|
-| `escala` (por defecto) | teclado de escala + 12 pads de acorde | la de Orchid v0.3 |
+| `escala` (por defecto) | teclado de escala + 12 pads de acorde | la de ChordGen v0.3 |
 | `piano` | teclado de piano + botones de calidad y extensión | la de ChordGen v0.2 |
 
 Los dos layouts usan el mismo motor: voicing (K1), modos Perform (K2-K4), bajo (K5), Bass Drop, `vel_tilt` y FX funcionan igual. Al cambiar de layout se sueltan todas las notas que suenan, se olvidan los botones mantenidos y los LEDs de los pads pasan a los colores del nuevo layout.
@@ -50,9 +50,9 @@ Colores de LED: tónica en azul, grados en gris; acordes en amarillo (tríadas),
 
 ### Layout Piano
 
-![Orchid sobre el Ableton Move, layout Piano](docs/img/layout-piano.png)
+![ChordGen sobre el Ableton Move, layout Piano](docs/img/layout-piano.png)
 
-La distribución de ChordGen v0.2, ahora sobre el motor de Orchid:
+La distribución de la v0.2, ahora sobre el motor actual:
 
 | fila | col 1 | col 2 | col 3 | col 4 | col 5 | col 6 | col 7 | col 8 |
 |------|-------|-------|-------|-------|-------|-------|-------|-------|
@@ -104,7 +104,7 @@ Arp y Pattern usan el tempo del MIDI clock entrante (0xF8, 24 PPQN, promediado p
     tar -xzf build/chordgen-module.tar.gz
     scp -r chordgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/
 
-Después, carga Orchid como MIDI FX 1 de una pista de Movy.
+Después, carga ChordGen como MIDI FX 1 de una pista de Movy.
 
 ## Límites de la API de módulos
 

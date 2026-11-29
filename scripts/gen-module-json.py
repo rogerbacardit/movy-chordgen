@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate module.json for Orchid (id chordgen): pad levels v01..v32 (notes 36..67) + K1..K8."""
+"""Generate module.json for ChordGen (id chordgen): pad levels v01..v32 (notes 36..67) + K1..K8."""
 import json
 def note_of(r, c): return 36 + (r-1)*4 + (c % 4) + 16*(c//4)
 lab = {}
@@ -38,11 +38,11 @@ menu_params = [
 ]
 params = knob_params + menu_params
 knobs = [p["key"] for p in knob_params]
-levels = {"root": {"name":"Orchid","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
+levels = {"root": {"name":"ChordGen","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
     levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--"), "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"Orchid","abbrev":"OR","version":"0.4.0",
-     "description":"Orchid chord engine: two pad layouts (escala: scale keyboard + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.4.0",
+     "description":"ChordGen chord engine: two pad layouts (escala: scale keyboard + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
        "ui_hierarchy":{"pad_layout":"drums","pad_leds_param":"pad_leds","status_text_param":"status_text","levels":levels}},
