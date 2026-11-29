@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Generate module.json for Orchid (id chordgen): pad levels v01..v32 (notes 36..67) + K1..K8."""
+import json
+def note_of(r, c): return 36 + (r-1)*4 + (c % 4) + 16*(c//4)
+lab = {}
+for r in range(1, 5):
+    for c in range(4): lab[note_of(r, c)] = "Deg %d" % ((r-1)*4 + c + 1)
+chords = [["Maj","Min","Sus2","Sus4"],["7","Maj7","m7","mMaj7"],["Dim","m7b5","Aug","Dim7"],["Inv","Strum","Arp","BassDrop"]]
+for i, row in enumerate(chords):
+    for c, n in enumerate(row): lab[note_of(4-i, 4+c)] = n
+def E(key, name, short, opts, d=0): return dict(key=key,name=name,short_name=short,type="enum",options_as_string=True,options=opts,default=d)
+def P(key, name, short, mn, mx, d, step=1): return dict(key=key,name=name,short_name=short,type="int",min=mn,max=mx,default=d,step=step)
+knob_params = [
+  E("voicing","Voicing","VOI",["root","inv1","inv2","open","drop2","spread"]),
+  E("mode","Perform","PRF",["off","strum","slop","arp","pattern"]),
+  E("rate","Rate","RATE",["1/4","1/8","1/8T","1/16","1/16T","1/32","1/32T"],3),
+  P("ctx","Strum ms / Gate %","T/G",0,100,40),
+  E("bass","Bass","BASS",["off","unison","-1 oct","-2 oct"]),
+  E("fx_type","FX Type","FX",["reverb","chorus","delay","phaser","drive"]),
+  P("fx_amount","FX Amount","AMT",0,100,0),
+  P("detune","Detune (no-op)","DET",0,25,0),
+]
+menu_params = [
+  P("octave","Octave","OCT",-3,3,0),
+  E("root","Root","ROOT",["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]),
+  E("scale","Scale","SCL",["major","minor","dorian","mixolydian","harm minor"]),
+  P("bpm","BPM (no clock)","BPM",40,240,120),
+  P("inv_cycle","Inv Cycle","INV",0,3,0),
+  P("vel_tilt","Velocity Tilt","TILT",-50,50,0,5),
+  P("bass_drop","Bass Drop","BD",0,2,0),
+]
+params = knob_params + menu_params
+knobs = [p["key"] for p in knob_params]
+levels = {"root": {"name":"Orchid","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
+for i in range(32):
+    levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-"), "note": 36+i, "knobs": []}
+m = {"id":"chordgen","name":"Orchid","abbrev":"OR","version":"0.3.0",
+     "description":"Orchid chord engine: scale keyboard + chord pads, voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+     "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
+     "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
+       "ui_hierarchy":{"pad_layout":"drums","pad_leds_param":"pad_leds","status_text_param":"status_text","levels":levels}},
+     "author":"movy"}
+json.dump(m, open("module.json","w"), indent=2); open("module.json","a").write("\n")

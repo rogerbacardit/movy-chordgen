@@ -1,0 +1,521 @@
+{
+  "id": "chordgen",
+  "name": "Orchid",
+  "abbrev": "OR",
+  "version": "0.3.0",
+  "description": "Orchid chord engine: scale keyboard + chord pads, voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+  "dsp": "dsp.so",
+  "api_version": 1,
+  "component_type": "midi_fx",
+  "capabilities": {
+    "chainable": true,
+    "component_type": "midi_fx",
+    "midi_in": true,
+    "midi_out": true,
+    "ui_hierarchy": {
+      "pad_layout": "drums",
+      "pad_leds_param": "pad_leds",
+      "status_text_param": "status_text",
+      "levels": {
+        "root": {
+          "name": "Orchid",
+          "params": [
+            {
+              "key": "voicing",
+              "name": "Voicing",
+              "short_name": "VOI",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "root",
+                "inv1",
+                "inv2",
+                "open",
+                "drop2",
+                "spread"
+              ],
+              "default": 0
+            },
+            {
+              "key": "mode",
+              "name": "Perform",
+              "short_name": "PRF",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "off",
+                "strum",
+                "slop",
+                "arp",
+                "pattern"
+              ],
+              "default": 0
+            },
+            {
+              "key": "rate",
+              "name": "Rate",
+              "short_name": "RATE",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "1/4",
+                "1/8",
+                "1/8T",
+                "1/16",
+                "1/16T",
+                "1/32",
+                "1/32T"
+              ],
+              "default": 3
+            },
+            {
+              "key": "ctx",
+              "name": "Strum ms / Gate %",
+              "short_name": "T/G",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 40,
+              "step": 1
+            },
+            {
+              "key": "bass",
+              "name": "Bass",
+              "short_name": "BASS",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "off",
+                "unison",
+                "-1 oct",
+                "-2 oct"
+              ],
+              "default": 0
+            },
+            {
+              "key": "fx_type",
+              "name": "FX Type",
+              "short_name": "FX",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "reverb",
+                "chorus",
+                "delay",
+                "phaser",
+                "drive"
+              ],
+              "default": 0
+            },
+            {
+              "key": "fx_amount",
+              "name": "FX Amount",
+              "short_name": "AMT",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1
+            },
+            {
+              "key": "detune",
+              "name": "Detune (no-op)",
+              "short_name": "DET",
+              "type": "int",
+              "min": 0,
+              "max": 25,
+              "default": 0,
+              "step": 1
+            },
+            {
+              "key": "octave",
+              "name": "Octave",
+              "short_name": "OCT",
+              "type": "int",
+              "min": -3,
+              "max": 3,
+              "default": 0,
+              "step": 1
+            },
+            {
+              "key": "root",
+              "name": "Root",
+              "short_name": "ROOT",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "C",
+                "C#",
+                "D",
+                "D#",
+                "E",
+                "F",
+                "F#",
+                "G",
+                "G#",
+                "A",
+                "A#",
+                "B"
+              ],
+              "default": 0
+            },
+            {
+              "key": "scale",
+              "name": "Scale",
+              "short_name": "SCL",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "major",
+                "minor",
+                "dorian",
+                "mixolydian",
+                "harm minor"
+              ],
+              "default": 0
+            },
+            {
+              "key": "bpm",
+              "name": "BPM (no clock)",
+              "short_name": "BPM",
+              "type": "int",
+              "min": 40,
+              "max": 240,
+              "default": 120,
+              "step": 1
+            },
+            {
+              "key": "inv_cycle",
+              "name": "Inv Cycle",
+              "short_name": "INV",
+              "type": "int",
+              "min": 0,
+              "max": 3,
+              "default": 0,
+              "step": 1
+            },
+            {
+              "key": "vel_tilt",
+              "name": "Velocity Tilt",
+              "short_name": "TILT",
+              "type": "int",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "step": 5
+            },
+            {
+              "key": "bass_drop",
+              "name": "Bass Drop",
+              "short_name": "BD",
+              "type": "int",
+              "min": 0,
+              "max": 2,
+              "default": 0,
+              "step": 1
+            },
+            {
+              "level": "v01",
+              "label": "Pad 01"
+            },
+            {
+              "level": "v02",
+              "label": "Pad 02"
+            },
+            {
+              "level": "v03",
+              "label": "Pad 03"
+            },
+            {
+              "level": "v04",
+              "label": "Pad 04"
+            },
+            {
+              "level": "v05",
+              "label": "Pad 05"
+            },
+            {
+              "level": "v06",
+              "label": "Pad 06"
+            },
+            {
+              "level": "v07",
+              "label": "Pad 07"
+            },
+            {
+              "level": "v08",
+              "label": "Pad 08"
+            },
+            {
+              "level": "v09",
+              "label": "Pad 09"
+            },
+            {
+              "level": "v10",
+              "label": "Pad 10"
+            },
+            {
+              "level": "v11",
+              "label": "Pad 11"
+            },
+            {
+              "level": "v12",
+              "label": "Pad 12"
+            },
+            {
+              "level": "v13",
+              "label": "Pad 13"
+            },
+            {
+              "level": "v14",
+              "label": "Pad 14"
+            },
+            {
+              "level": "v15",
+              "label": "Pad 15"
+            },
+            {
+              "level": "v16",
+              "label": "Pad 16"
+            },
+            {
+              "level": "v17",
+              "label": "Pad 17"
+            },
+            {
+              "level": "v18",
+              "label": "Pad 18"
+            },
+            {
+              "level": "v19",
+              "label": "Pad 19"
+            },
+            {
+              "level": "v20",
+              "label": "Pad 20"
+            },
+            {
+              "level": "v21",
+              "label": "Pad 21"
+            },
+            {
+              "level": "v22",
+              "label": "Pad 22"
+            },
+            {
+              "level": "v23",
+              "label": "Pad 23"
+            },
+            {
+              "level": "v24",
+              "label": "Pad 24"
+            },
+            {
+              "level": "v25",
+              "label": "Pad 25"
+            },
+            {
+              "level": "v26",
+              "label": "Pad 26"
+            },
+            {
+              "level": "v27",
+              "label": "Pad 27"
+            },
+            {
+              "level": "v28",
+              "label": "Pad 28"
+            },
+            {
+              "level": "v29",
+              "label": "Pad 29"
+            },
+            {
+              "level": "v30",
+              "label": "Pad 30"
+            },
+            {
+              "level": "v31",
+              "label": "Pad 31"
+            },
+            {
+              "level": "v32",
+              "label": "Pad 32"
+            }
+          ],
+          "knobs": [
+            "voicing",
+            "mode",
+            "rate",
+            "ctx",
+            "bass",
+            "fx_type",
+            "fx_amount",
+            "detune"
+          ]
+        },
+        "v01": {
+          "name": "Deg 1",
+          "note": 36,
+          "knobs": []
+        },
+        "v02": {
+          "name": "Deg 2",
+          "note": 37,
+          "knobs": []
+        },
+        "v03": {
+          "name": "Deg 3",
+          "note": 38,
+          "knobs": []
+        },
+        "v04": {
+          "name": "Deg 4",
+          "note": 39,
+          "knobs": []
+        },
+        "v05": {
+          "name": "Deg 5",
+          "note": 40,
+          "knobs": []
+        },
+        "v06": {
+          "name": "Deg 6",
+          "note": 41,
+          "knobs": []
+        },
+        "v07": {
+          "name": "Deg 7",
+          "note": 42,
+          "knobs": []
+        },
+        "v08": {
+          "name": "Deg 8",
+          "note": 43,
+          "knobs": []
+        },
+        "v09": {
+          "name": "Deg 9",
+          "note": 44,
+          "knobs": []
+        },
+        "v10": {
+          "name": "Deg 10",
+          "note": 45,
+          "knobs": []
+        },
+        "v11": {
+          "name": "Deg 11",
+          "note": 46,
+          "knobs": []
+        },
+        "v12": {
+          "name": "Deg 12",
+          "note": 47,
+          "knobs": []
+        },
+        "v13": {
+          "name": "Deg 13",
+          "note": 48,
+          "knobs": []
+        },
+        "v14": {
+          "name": "Deg 14",
+          "note": 49,
+          "knobs": []
+        },
+        "v15": {
+          "name": "Deg 15",
+          "note": 50,
+          "knobs": []
+        },
+        "v16": {
+          "name": "Deg 16",
+          "note": 51,
+          "knobs": []
+        },
+        "v17": {
+          "name": "Inv",
+          "note": 52,
+          "knobs": []
+        },
+        "v18": {
+          "name": "Strum",
+          "note": 53,
+          "knobs": []
+        },
+        "v19": {
+          "name": "Arp",
+          "note": 54,
+          "knobs": []
+        },
+        "v20": {
+          "name": "BassDrop",
+          "note": 55,
+          "knobs": []
+        },
+        "v21": {
+          "name": "Dim",
+          "note": 56,
+          "knobs": []
+        },
+        "v22": {
+          "name": "m7b5",
+          "note": 57,
+          "knobs": []
+        },
+        "v23": {
+          "name": "Aug",
+          "note": 58,
+          "knobs": []
+        },
+        "v24": {
+          "name": "Dim7",
+          "note": 59,
+          "knobs": []
+        },
+        "v25": {
+          "name": "7",
+          "note": 60,
+          "knobs": []
+        },
+        "v26": {
+          "name": "Maj7",
+          "note": 61,
+          "knobs": []
+        },
+        "v27": {
+          "name": "m7",
+          "note": 62,
+          "knobs": []
+        },
+        "v28": {
+          "name": "mMaj7",
+          "note": 63,
+          "knobs": []
+        },
+        "v29": {
+          "name": "Maj",
+          "note": 64,
+          "knobs": []
+        },
+        "v30": {
+          "name": "Min",
+          "note": 65,
+          "knobs": []
+        },
+        "v31": {
+          "name": "Sus2",
+          "note": 66,
+          "knobs": []
+        },
+        "v32": {
+          "name": "Sus4",
+          "note": 67,
+          "knobs": []
+        }
+      }
+    }
+  },
+  "author": "movy"
+}
