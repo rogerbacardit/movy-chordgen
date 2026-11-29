@@ -3,7 +3,11 @@
  *
  * Pads (notes 36..67, note_of(row,col) = 36 + (row-1)*4 + (col%4) + 16*(col/4),
  * row 1 = bottom, col 0..7). Two 4x4 halves:
- *   LEFT  (cols 0-3): scale keyboard, degree = (row-1)*4 + col (bottom-left = root).
+ *   LEFT  (cols 0-3): piano keyboard, one octave + C' (the piano layout's two keyboard rows
+ *         folded into 4 columns; C = C3 + 12*octave):
+ *     row 4: G#  A#  --  --        row 3: G   A   B   C'
+ *     row 2: C#  D#  --  F#        row 1: C   D   E   F
+ *     root/scale only colour the LEDs (root blue, in-scale grey, out-of-scale dim).
  *   RIGHT (cols 4-7):
  *     row 4: Maj   Min    Sus2   Sus4
  *     row 3: 7     Maj7   m7     mMaj7
@@ -76,7 +80,11 @@ static void init_pads(void) {
     for (int r = 1; r <= 4; r++)
         for (int c = 0; c < 8; c++) {
             pad_t *p = &g_pads[LAY_ESCALA][note_of(r, c) - NOTE_BASE];
-            if (c < 4) *p = (pad_t){ R_KEY, (r - 1) * 4 + c };
+            if (c < 4) {
+                static const int lk[4][4] = { { 0, 2, 4, 5 }, { 1, 3, -1, 6 }, { 7, 9, 11, 12 }, { 8, 10, -1, -1 } };
+                int s = lk[r - 1][c];
+                if (s >= 0) *p = (pad_t){ R_KEY, s };          /* arg = semitone 0..12 */
+            }
             else if (r >= 2) *p = (pad_t){ R_CHORD, (4 - r) * 4 + (c - 4) };
             else *p = (pad_t){ R_INV + (c - 4), 0 };
         }
@@ -254,7 +262,11 @@ void chordgen_voice(int *m, int n, int inv, int form) {
     qsort(m, n, sizeof *m, cmp_int);
 }
 
-static int scale_note(int scale, int deg) { return 12 * (deg / 7) + SCALES[scale][deg % 7]; }
+static int in_scale(int scale, int root, int semi) {
+    int pc = ((semi - root) % 12 + 12) % 12;
+    for (int i = 0; i < 7; i++) if (SCALES[scale][i] == pc) return 1;
+    return 0;
+}
 
 /* Piano layout (v0.2 rules): chord from the held quality/extension buttons. Returns the
  * number of intervals (1 = single note) and writes the name suffix. */
@@ -352,8 +364,7 @@ static int active_chord(const inst_t *I) { return I->nstack ? I->stack[I->nstack
 
 static void key_build(inst_t *I, key_t_ *K) {
     int piano = I->layout == LAY_PIANO;
-    int root = piano ? fold(KEY_BASE + 12 * I->octave + K->deg)          /* deg = semitone 0..12 */
-                     : fold(KEY_BASE + I->root + 12 * I->octave + scale_note(I->scale, K->deg));
+    int root = fold(KEY_BASE + 12 * I->octave + K->deg);          /* deg = semitone 0..12, both layouts */
     int m[MAXN], n, ch;
     memset(K->note, 0, sizeof K->note); memset(K->sounded, 0, sizeof K->sounded);
     K->sfx[0] = 0;
@@ -718,11 +729,10 @@ static int pad_color(const inst_t *I, int pad) {
     case R_EXT:   return I->e_held[d.arg] ? L_CYAN : 92;
     case R_INVM: case R_INVP: return I->inv_cycle ? L_BRIGHT_YELLOW : 74;
     case R_OCTM: case R_OCTP: return I->octave ? L_PURPLE : L_DARK_GREY;
-    case R_KEY: {
-        int root = (d.arg % 7) == 0;
+    case R_KEY:
         if (I->ky[pad].active) return L_WHITE;
-        return root ? L_ROYAL_BLUE : L_LIGHT_GREY;
-    }
+        if (d.arg % 12 == I->root) return L_ROYAL_BLUE;
+        return in_scale(I->scale, I->root, d.arg) ? L_LIGHT_GREY : L_DARK_GREY;
     case R_CHORD: {
         static const int br[3] = { L_YELLOW, L_CYAN, L_PINK }, di[3] = { 77, 92, 115 };
         int on = 0;

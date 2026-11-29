@@ -3,8 +3,10 @@
 import json
 def note_of(r, c): return 36 + (r-1)*4 + (c % 4) + 16*(c//4)
 lab = {}
-for r in range(1, 5):
-    for c in range(4): lab[note_of(r, c)] = "Deg %d" % ((r-1)*4 + c + 1)
+# escala left 4x4: chromatic piano keyboard, one octave + C'
+left = {(1,0):"C",(1,1):"D",(1,2):"E",(1,3):"F",(2,0):"C#",(2,1):"D#",(2,3):"F#",
+        (3,0):"G",(3,1):"A",(3,2):"B",(3,3):"C'",(4,0):"G#",(4,1):"A#"}
+for (r, c), n in left.items(): lab[note_of(r, c)] = n
 chords = [["Maj","Min","Sus2","Sus4"],["7","Maj7","m7","mMaj7"],["Dim","m7b5","Aug","Dim7"],["Inv","Strum","Arp","BassDrop"]]
 for i, row in enumerate(chords):
     for c, n in enumerate(row): lab[note_of(4-i, 4+c)] = n
@@ -41,8 +43,8 @@ knobs = [p["key"] for p in knob_params]
 levels = {"root": {"name":"ChordGen","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
     levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--"), "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.4.0",
-     "description":"ChordGen chord engine: two pad layouts (escala: scale keyboard + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.5.0",
+     "description":"ChordGen chord engine: two pad layouts (escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
        "ui_hierarchy":{"pad_layout":"drums","pad_leds_param":"pad_leds","status_text_param":"status_text","levels":levels}},

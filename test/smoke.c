@@ -42,8 +42,13 @@ static void expect(const char *what, int keypad, const int *exp, int ne) {
     CHECK(ok, "%s: got %d notes [%d %d %d %d %d]", what, n, n>0?got[0]:0, n>1?got[1]:0, n>2?got[2]:0, n>3?got[3]:0, n>4?got[4]:0);
     off(keypad); flush();
 }
-#define DEG(d) note_of(((d) / 4) + 1, (d) % 4)
-#define KC DEG(0)
+static int KEY(int s) {   /* escala layout: semitone 0..12 -> pad note */
+    static const int lk[4][4] = { { 0, 2, 4, 5 }, { 1, 3, -1, 6 }, { 7, 9, 11, 12 }, { 8, 10, -1, -1 } };
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) if (lk[r][c] == s) return note_of(r + 1, c);
+    return -1;
+}
+#define DEG(d) note_of(((d) / 4) + 1, (d) % 4)   /* raw left-half pad index 0..15 */
+#define KC KEY(0)
 #define MAJ note_of(4,4)
 #define MIN note_of(4,5)
 #define SUS2 note_of(4,6)
@@ -72,14 +77,14 @@ int main(int argc, char **argv) {
     CHECK(S != NULL, "create");
     CHECK(note_of(1,0) == 36 && note_of(4,3) == 51 && note_of(1,4) == 52 && note_of(4,7) == 67, "note_of");
 
-    /* melodic: scale-quantized single notes (C major, base C3=48) */
-    { int e[] = { 48 }; expect("deg0", DEG(0), e, 1); }
-    { int e[] = { 52 }; expect("deg2", DEG(2), e, 1); }
-    { int e[] = { 60 }; expect("deg7", DEG(7), e, 1); }
-    { int e[] = { 74 }; expect("deg15", DEG(15), e, 1); }
-    CHECK(!strcmp((strchr(gp("status_text"), ':') + 1), "D"), "melodic status %s", gp("status_text"));
-    sp("scale", "minor"); { int e[] = { 51 }; expect("minor deg2", DEG(2), e, 1); }
-    sp("root", "D"); { int e[] = { 53 }; expect("D minor deg2", DEG(2), e, 1); }
+    /* melodic: chromatic piano keys, C = C3 = 48 */
+    for (int k = 0; k <= 12; k++) { int e[] = { 48 + k }; expect("chromatic key", KEY(k), e, 1); }
+    CHECK(!strcmp((strchr(gp("status_text"), ':') + 1), "C"), "melodic status %s", gp("status_text"));
+    { int empty[] = { DEG(6), DEG(14), DEG(15) }, b = 0;
+      for (int i = 0; i < 3; i++) { on(empty[i]); b += N; off(empty[i]); }
+      CHECK(b == 0, "unused left pads silent (%d)", b); }
+    sp("scale", "minor"); sp("root", "D"); { int e[] = { 52 }; expect("root/scale do not move keys", KEY(4), e, 1); }
+    sp("octave", "1"); { int e[] = { 61 }; expect("octave +1", KEY(1), e, 1); } sp("octave", "0");
     sp("root", "C"); sp("scale", "major");
 
     /* all 12 chord pads on C */
@@ -122,9 +127,9 @@ int main(int argc, char **argv) {
       sp("octave", "-3");
       for (int d = 0; d < 16; d++) { on(DEG(d)); for (int i = 0; i < N; i++) if ((O[i][0] & 0xF0) == 0x90 && O[i][1] > 127) bad++; off(DEG(d)); }
       CHECK(!bad, "notes out of range");
-      sp("octave", "3"); on(DEG(15)); int g[16], n = ons(g); CHECK(n >= 4, "extreme chord still plays (%d)", n);
+      sp("octave", "3"); on(KEY(12)); int g[16], n = ons(g); CHECK(n >= 4, "extreme chord still plays (%d)", n);
       for (int i = 0; i < n; i++) CHECK(g[i] >= 0 && g[i] <= 127, "clamped %d", g[i]);
-      off(DEG(15)); off(MAJ7); sp("octave", "0"); sp("voicing", "root"); sp("bass", "off"); }
+      off(KEY(12)); off(MAJ7); sp("octave", "0"); sp("voicing", "root"); sp("bass", "off"); }
     CHECK(ledger_clear(), "ledger clear after basic phase");
 
     /* live revoice keeps shared notes sounding */
@@ -174,11 +179,11 @@ int main(int argc, char **argv) {
 
     off(MAJ); flush();
     /* transport stop and CC123 */
-    { sp("mode", "arp"); sp("bass", "-1 oct"); on(KC); on(DEG(3)); tk(3);
+    { sp("mode", "arp"); sp("bass", "-1 oct"); on(KC); on(KEY(5)); tk(3);
       uint8_t stop = 0xFC; N = A->process_midi(S, &stop, 1, O, L, 16); record(); tk(5);
       CHECK(ledger_clear(), "transport stop clears all notes");
       CHECK(strcmp(gp("queued"), "0") == 0, "queue drained");
-      off(KC); off(DEG(3)); sp("mode", "off");
+      off(KC); off(KEY(5)); sp("mode", "off");
       on(KC); uint8_t cc[3] = { 0xB0, 123, 0 }; N = A->process_midi(S, cc, 3, O, L, 16); record(); tk(5);
       CHECK(ledger_clear(), "CC123 clears all notes"); off(KC); }
 
@@ -295,7 +300,7 @@ int main(int argc, char **argv) {
       CHECK(LEDP(PK(2,0)) == LEDP(PK(1,0)) && LEDP(PK(1,0)) != wi, "black pressed == white pressed");
       CHECK(LEDP(PK(4,1)) != qi, "held quality lit");
       sp("layout", "escala"); flush(); CHECK(ledger_clear(), "switch back releases");
-      s = gp("pad_leds"); CHECK(LEDP(PK(4,1)) != qi || 1, "escala colours"); CHECK(LEDP(PK(2,2)) != 0, "escala pad lit again");
+      s = gp("pad_leds"); CHECK(LEDP(PK(4,1)) != qi || 1, "escala colours"); CHECK(LEDP(PK(2,1)) != 0 && LEDP(PK(2,2)) == 0, "escala keys lit, gap dark");
       off(PK(2,0)); off(PK(1,0)); off(PK(4,1)); flush();
       { int e[] = { 48 }; expect("escala again single (no stale chord)", KC, e, 1); }
       char st[600]; sp("layout", "piano"); strcpy(st, gp("state")); sp("layout", "escala"); sp("state", st);

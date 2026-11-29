@@ -40,6 +40,10 @@ for c,(nm,pn) in enumerate([("C","C3"),("D","D3"),("E","E3"),("F","F3"),("G","G3
 for c,(nm,pn) in {0:("C#","C#3"),1:("D#","D#3"),3:("F#","F#3"),4:("G#","G#3"),5:("A#","A#3")}.items():
     PIANO[(2,c)]=(KEYF,nm,pn,BLK)
 for c in (2,6,7): PIANO[(2,c)]=(OFFP,"--","",(150,150,155))
+# escala left 4x4: chromatic keyboard (C = C3), shown with root C and major scale colours
+LEFT={(1,0):"C",(1,1):"D",(1,2):"E",(1,3):"F",(2,0):"C#",(2,1):"D#",(2,3):"F#",(3,0):"G",(3,1):"A",(3,2):"B",(3,3):"C'",(4,0):"G#",(4,1):"A#"}
+LEFTPC={(1,0):0,(1,1):2,(1,2):4,(1,3):5,(2,0):1,(2,1):3,(2,3):6,(3,0):7,(3,1):9,(3,2):11,(3,3):12,(4,0):8,(4,1):10}
+ROOT=0; INSC={0,2,4,5,7,9,11}
 def body(c,ox,oy,full=True):
     p=lambda x,y:P(x,y,ox,oy)
     x0,y0=p(208,139); x1,y1=p(960,490)
@@ -91,8 +95,14 @@ def move(c,ox,oy,pads=True,k_labels=True,layout='escala'):
                 if layout=='piano':
                     fill,a1,b1,tc=PIANO[(r,col)]
                 elif col<4:
-                    deg=(r-1)*4+col; root=deg%7==0
-                    fill=(65,105,225) if root else (172,176,186); a1="d%d"%(deg+1); b1="root" if root else ""; tc=(10,10,10)
+                    nm=LEFT.get((r,col))
+                    if nm is None: fill,a1,b1,tc=OFFP,"--","",(150,150,155)
+                    else:
+                        pc=LEFTPC[(r,col)]
+                        if pc==ROOT: fill=(65,105,225)
+                        elif pc in INSC: fill=(172,176,186)
+                        else: fill=(88,88,94)
+                        a1=nm; b1="C%d"%(3+(pc>=12)) if False else ""; tc=(235,237,242) if pc==ROOT else (10,10,10)
                 elif r>=2:
                     i=(4-r)*4+(col-4); fill=tuple(int(v*.8) for v in CH[i//4]); a1=NN[i]; b1=IV[i]; tc=(10,10,10)
                 else:
@@ -109,7 +119,7 @@ def move(c,ox,oy,pads=True,k_labels=True,layout='escala'):
                 c.t((x+w/2-17,y+h/2-9),str(n),F(M,11),(60,60,60) if tc[0]<100 else (170,170,170))
 # ---------- image 1: whole Move
 W,H=1860,1130
-c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"escala\" (default, v0.3)",F(AB,30))
+c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"escala\" (default, v0.5)",F(AB,30))
 c.t((W/2,68),"Layout traced from Ableton's product photo; labels from chordgen source. Pad notes 36-67, row 1 = bottom.",F(A,17),DIM)
 ox,oy=100,140
 move(c,ox,oy)
@@ -122,8 +132,8 @@ c.t(p(480,226),"",F(A,10))
 ly=by+30
 def sw(x,y,col,txt,outline=None):
     c.rr([x,y,x+30,y+22],5,fill=col,outline=outline,width=2 if outline else 0); c.t((x+42,y+11),txt,F(A,16),FG,"lm")
-sw(ox,ly,(172,176,186),"Left 4x4: scale keyboard, 16 degrees (d1 bottom-left)")
-sw(ox,ly+34,(65,105,225),"Scale root (d1, d8, d15)")
+sw(ox,ly,(172,176,186),"Left 4x4: chromatic piano keys C3-C4 (shown: in major scale)")
+sw(ox,ly+34,(65,105,225),"Root pitch class (here C); out-of-scale keys dark grey")
 sw(ox+560,ly,tuple(int(v*.8) for v in CH[0]),"Triads (Maj Min Sus2 Sus4)")
 sw(ox+560,ly+34,tuple(int(v*.8) for v in CH[1]),"7ths (7 Maj7 m7 mMaj7)")
 sw(ox+560,ly+68,tuple(int(v*.8) for v in CH[2]),"Dim / Aug (Dim m7b5 Aug Dim7)")
@@ -131,7 +141,7 @@ sw(ox+1130,ly,(205,185,45),"INV: cycle inversion 0-3")
 sw(ox+1130,ly+34,(70,76,86),"STRUM / ARP / BASS DROP toggles")
 sw(ox+1130,ly+68,ACC,"Knobs K1-K8: parameters (see knob map)")
 sw(ox,ly+68,GREY,"Grey: not read by ChordGen (buttons, wheel, steps)",(80,80,84))
-c.t((ox,ly+110),"Chord pads: hold = momentary, last pressed wins. Small number = pad MIDI note. Pad colours approximate.",F(A,15),DIM,"lm")
+c.t((ox,ly+110),"Chord pads: hold = momentary, last pressed wins. Root/scale only colour the left LEDs; they never change pitch. Dark pads = unused. Small number = pad MIDI note.",F(A,15),DIM,"lm")
 c.save(OUT+"layout-escala.png")
 # ---------- image 1b: piano layout
 W,H=1860,1130

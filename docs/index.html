@@ -25,7 +25,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <main>
 <h1>ChordGen</h1>
 <p class="lead">Motor de acordes MIDI FX para <a href="https://github.com/rogerbacardit/movy-brain">Movy</a> en el Ableton Move (Schwung). Dos layouts de pads (Escala y Piano) y knobs para voicing, strum, arp, bajo y FX.</p>
-<p><a href="https://github.com/rogerbacardit/movy-chordgen">Repositorio en GitHub</a> &middot; versión 0.4.0 &middot; id del módulo <code>chordgen</code></p>
+<p><a href="https://github.com/rogerbacardit/movy-chordgen">Repositorio en GitHub</a> &middot; versión 0.5.0 &middot; id del módulo <code>chordgen</code></p>
 
 <h2>Requisitos</h2>
 <ul>
@@ -38,7 +38,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <p>4 filas x 8 columnas (fila 1 = abajo), notas MIDI 36 a 67. El parámetro de menú <code>layout</code> elige qué hace cada pad; no está en ningún knob, así que K1-K8 son iguales en los dos layouts.</p>
 <div class="table"><table>
 <tr><th><code>layout</code></th><th>Distribución</th><th>Historia</th></tr>
-<tr><td><code>escala</code> (por defecto)</td><td>teclado de escala + 12 pads de acorde</td><td>la de ChordGen v0.3</td></tr>
+<tr><td><code>escala</code> (por defecto)</td><td>teclado cromático + 12 pads de acorde</td><td>teclado de la v0.5, pads de acorde de la v0.3</td></tr>
 <tr><td><code>piano</code></td><td>teclado de piano + botones de calidad y extensión</td><td>la de ChordGen v0.2</td></tr>
 </table></div>
 <p>Los dos usan el mismo motor: voicing, modos Perform, bajo, Bass Drop, <code>vel_tilt</code> y FX funcionan igual. Al cambiar de layout se sueltan todas las notas que suenan, se olvidan los botones mantenidos y los LEDs pasan a los colores del nuevo layout.</p>
@@ -46,7 +46,15 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <h3>Layout Escala</h3>
 <figure><img src="img/layout-escala.png" alt="Vista cenital del Ableton Move con el layout Escala de ChordGen sobre pads y encoders" width="1860" height="1130">
 <figcaption>Vista cenital del Move (proporciones tomadas de la foto de producto de Ableton). Los controles en gris no los usa ChordGen: solo leen pads (notas 36-67, fila 1 = abajo) y los 8 encoders. El número pequeño es la nota MIDI del pad; colores aproximados.</figcaption></figure>
-<p><strong>Izquierda (4x4): teclado de escala.</strong> Grado = (fila-1)*4 + columna; abajo a la izquierda es la tónica. Sin pad de acorde pulsado toca notas sueltas; con uno pulsado, la nota es la raíz del acorde.</p>
+<p><strong>Izquierda (4x4): teclado de piano cromático</strong>, una octava + C'. Son las dos filas de teclado del layout Piano plegadas en 4 columnas; C = C3 (nota 48) + 12*<code>octave</code>. Sin pad de acorde pulsado toca notas sueltas; con uno pulsado, la nota es la raíz del acorde.</p>
+<div class="table"><table>
+<tr><th>Fila</th><th>Col 1</th><th>Col 2</th><th>Col 3</th><th>Col 4</th></tr>
+<tr><td>4 (arriba)</td><td>G#</td><td>A#</td><td>--</td><td>--</td></tr>
+<tr><td>3</td><td>G</td><td>A</td><td>B</td><td>C'</td></tr>
+<tr><td>2</td><td>C#</td><td>D#</td><td>--</td><td>F#</td></tr>
+<tr><td>1 (abajo)</td><td>C</td><td>D</td><td>E</td><td>F</td></tr>
+</table></div>
+<p><code>root</code> y <code>scale</code> ya no cambian las notas: solo colorean los LEDs de la izquierda (tónica en azul, notas de la escala en gris claro, fuera de escala en gris oscuro, pulsada en blanco). Los pads <code>--</code> no hacen nada (LED apagado).</p>
 <p><strong>Derecha (4x4): acordes</strong> (mantener = momentáneo, manda el último pulsado).</p>
 <div class="table"><table>
 <tr><th>Fila</th><th>Col 5</th><th>Col 6</th><th>Col 7</th><th>Col 8</th></tr>
@@ -106,7 +114,7 @@ scp -r chordgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/</pre>
 
 <h2>Límites</h2>
 <div class="note"><ul>
-<li>El host no expone escala, tónica ni tempo a los MIDI FX: escala y tónica son parámetros del módulo.</li>
+<li>El host no expone escala, tónica ni tempo a los MIDI FX: escala y tónica son parámetros del módulo y solo sirven para colorear los LEDs.</li>
 <li>Detune no está implementado: un MIDI FX solo puede enviar pitch bend de canal, sin canales por voz.</li>
 <li>Notas colgadas: note-off al soltar, cambiar modo/acorde/voicing, MIDI stop, CC123/CC120 y <code>panic</code>. Al descargar el módulo el host debe enviar all-notes-off.</li>
 <li>Máximo 16 mensajes por llamada; el resto espera en una cola de 1024 eventos.</li>
