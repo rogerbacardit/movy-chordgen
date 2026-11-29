@@ -6,7 +6,9 @@ Módulo **MIDI FX** para [Movy](https://github.com/rogerbacardit/movy-brain) en 
 
 El nombre visible es **Orchid** (antes ChordGen). El id del módulo, la carpeta y el `dsp.so` siguen siendo `chordgen`, así que las instalaciones existentes (`modules/midi_fx/chordgen`) siguen funcionando.
 
-![Disposición de los pads](docs/img/layout-pads.png)
+![Orchid sobre el Ableton Move](docs/img/layout-pads.png)
+
+*Vista cenital del Move: pads y los 8 encoders son lo único que usa Orchid; el resto de controles (en gris) no se leen. Ilustración generada, proporciones tomadas de la foto de producto de Ableton.*
 
 ## Requisitos
 
@@ -56,7 +58,7 @@ El módulo no dibuja la pantalla: expone `status_text` y el host (Movy) lo muest
 
 ![Textos de estado](docs/img/status-screen.png)
 
-*Las capturas de este repositorio son renders generados desde el código, no capturas del dispositivo.*
+*Las imágenes de este repositorio son ilustraciones generadas desde el código, no capturas del dispositivo.*
 
 ## Tempo
 

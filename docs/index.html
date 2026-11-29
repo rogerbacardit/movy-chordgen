@@ -35,8 +35,8 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 </ul>
 
 <h2>Pads</h2>
-<figure><img src="img/layout-pads.png" alt="Disposición de los pads de Orchid: teclado de escala a la izquierda y acordes a la derecha" width="1600" height="960">
-<figcaption>Disposición en el modo drums de Movy. Fila 1 = abajo. El número pequeño es la nota MIDI del pad. Colores aproximados.</figcaption></figure>
+<figure><img src="img/layout-pads.png" alt="Vista cenital del Ableton Move con las funciones de Orchid sobre pads y encoders" width="1860" height="1130">
+<figcaption>Vista cenital del Move (proporciones tomadas de la foto de producto de Ableton). Los controles en gris no los usa Orchid: solo leen pads (notas 36-67, fila 1 = abajo) y los 8 encoders. El número pequeño es la nota MIDI del pad; colores aproximados.</figcaption></figure>
 <p><strong>Izquierda (4x4): teclado de escala.</strong> Grado = (fila-1)*4 + columna; abajo a la izquierda es la tónica. Sin pad de acorde pulsado toca notas sueltas; con uno pulsado, la nota es la raíz del acorde.</p>
 <p><strong>Derecha (4x4): acordes</strong> (mantener = momentáneo, manda el último pulsado).</p>
 <div class="table"><table>
@@ -49,7 +49,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <p>Strum y Arp fijan el modo Perform (K2): se iluminan cuando están activos y al pulsarlos otra vez vuelve a Off. Cambiar acorde, voicing o bajo con teclas mantenidas revoicea en el sitio, y las notas compartidas siguen sonando.</p>
 
 <h2>Knobs</h2>
-<figure><img src="img/knob-map.png" alt="Mapa de los knobs K1 a K8" width="1600" height="640"></figure>
+<figure><img src="img/knob-map.png" alt="Los ocho encoders del Move con las funciones K1 a K8" width="1860" height="640"></figure>
 <div class="table"><table>
 <tr><th>Knob</th><th>Parámetro</th><th>Valores</th></tr>
 <tr><td>K1</td><td>voicing</td><td>root, inv1, inv2, open, drop2, spread</td></tr>
@@ -65,8 +65,8 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 
 <h2>Pantalla</h2>
 <p>El módulo expone <code>status_text</code> y Movy lo muestra: el nombre del acorde (p. ej. <code>Cm7 /1</code>) al pulsar una tecla, y <code>Nombre: valor</code> al mover un knob.</p>
-<figure><img src="img/status-screen.png" alt="Ejemplos de textos de estado en una pantalla de 128x64" width="1656" height="1512">
-<figcaption>Render ilustrativo generado desde el código; no es una captura del dispositivo.</figcaption></figure>
+<figure><img src="img/status-screen.png" alt="Textos de estado de Orchid en la pantalla OLED de 128x64 del Move" width="1800" height="1460">
+<figcaption>Render simulado generado desde el código; no es una captura del dispositivo. La fuente y la posición del texto las decide Movy.</figcaption></figure>
 
 <h2>Tempo</h2>
 <p>Arp y Pattern usan el MIDI clock entrante (24 PPQN, promediado por beat) si el host lo reenvía; si no, el parámetro <code>bpm</code>.</p>
