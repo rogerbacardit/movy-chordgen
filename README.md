@@ -31,9 +31,9 @@ The module id, the folder and the `dsp.so` are still `chordgen`, so existing ins
 | K7 | bass | off, unison (pressed root at its own pitch), -1 oct, -2 oct (extra voice) |
 | K8 | fx_amount | 0-100% to CC 0-127, smoothed, max 30 CC/s; the effect type is the page-2 parameter `fx_type` (reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77); the previous type returns to 0 |
 
-**Page 2** starts with **PERF** (the Perform `mode`, which used to be K4 and was called PRF): off (block), strum, slop (random offsets 0-20 ms, +-12 velocity), arp (ascending), pattern (fixed 8-step rhythm: x.xx.xx.). The `key` names are unchanged, so saved sets keep working.
+**Page 2** starts with **PERF** and **SET** (the Chordset bank: pop, jazz, ambient, drama; second knob of page 2). PERF is the Perform `mode` (it used to be K4 and was called PRF): off (block), strum, slop (random offsets 0-20 ms, +-12 velocity), arp (ascending), pattern (fixed 8-step rhythm: x.xx.xx.). The `key` names are unchanged, so saved sets keep working.
 
-Other page-2+ parameters: `mode` (PERF), `chordset` (pop, jazz, ambient, drama), `fx_type`, `octave` (-3..3), `bpm` (40-240, used when there is no MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`, `detune` (stored, not implemented). In Piano, `root`/`scale` are ignored.
+Other page-2+ parameters: `fx_type`, `octave` (-3..3), `bpm` (40-240, used when there is no MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`, `detune` (stored, not implemented). In Piano, `root`/`scale` are ignored.
 
 ## Pads
 

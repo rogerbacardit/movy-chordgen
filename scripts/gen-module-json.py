@@ -40,14 +40,14 @@ knob_params = [
 # Page 2 onwards, in this order.
 menu_params = [
   E("mode","Perform","PERF",["off","strum","slop","arp","pattern"]),
+  E("chordset","Chord Set","SET",["pop","jazz","ambient","drama"]),
   E("fx_type","FX Type","FX",["reverb","chorus","delay","phaser","drive"]),
-  P("detune","Detune (no-op)","DET",0,25,0),
   P("octave","Octave","OCT",-3,3,0),
   P("bpm","BPM (no clock)","BPM",40,240,120),
   P("inv_cycle","Inv Cycle","INV",0,3,0),
   P("vel_tilt","Velocity Tilt","TILT",-50,50,0,5),
   P("bass_drop","Bass Drop","BD",0,2,0),
-  E("chordset","Chord Set","SET",["pop","jazz","ambient","drama"]),
+  P("detune","Detune (no-op)","DET",0,25,0),
 ]
 params = knob_params + menu_params
 knobs = [p["key"] for p in knob_params]

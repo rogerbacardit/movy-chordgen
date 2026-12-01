@@ -154,6 +154,20 @@
               "default": 0
             },
             {
+              "key": "chordset",
+              "name": "Chord Set",
+              "short_name": "SET",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "pop",
+                "jazz",
+                "ambient",
+                "drama"
+              ],
+              "default": 0
+            },
+            {
               "key": "fx_type",
               "name": "FX Type",
               "short_name": "FX",
@@ -167,16 +181,6 @@
                 "drive"
               ],
               "default": 0
-            },
-            {
-              "key": "detune",
-              "name": "Detune (no-op)",
-              "short_name": "DET",
-              "type": "int",
-              "min": 0,
-              "max": 25,
-              "default": 0,
-              "step": 1
             },
             {
               "key": "octave",
@@ -229,18 +233,14 @@
               "step": 1
             },
             {
-              "key": "chordset",
-              "name": "Chord Set",
-              "short_name": "SET",
-              "type": "enum",
-              "options_as_string": true,
-              "options": [
-                "pop",
-                "jazz",
-                "ambient",
-                "drama"
-              ],
-              "default": 0
+              "key": "detune",
+              "name": "Detune (no-op)",
+              "short_name": "DET",
+              "type": "int",
+              "min": 0,
+              "max": 25,
+              "default": 0,
+              "step": 1
             },
             {
               "level": "v01",
