@@ -44,6 +44,43 @@ for c in (2,6,7): PIANO[(2,c)]=(OFFP,"--","",(150,150,155))
 LEFT={(1,0):"C",(1,1):"D",(1,2):"E",(1,3):"F",(2,0):"C#",(2,1):"D#",(2,3):"F#",(3,0):"G",(3,1):"A",(3,2):"B",(3,3):"C'",(4,0):"G#",(4,1):"A#"}
 LEFTPC={(1,0):0,(1,1):2,(1,2):4,(1,3):5,(2,0):1,(2,1):3,(2,3):6,(3,0):7,(3,1):9,(3,2):11,(3,3):12,(4,0):8,(4,1):10}
 ROOT=0; INSC={0,2,4,5,7,9,11}
+# harmonizer / chordset layouts (chords shown for root C, major scale)
+NOTES12=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]
+SCM=[0,2,4,5,7,9,11]; ROMAN=["I","II","III","IV","V","VI","VII","I'"]
+QUAL={(0,4,7):"",(0,3,7):"m",(0,3,6):"dim",(0,4,8):"aug",(0,4,7,10):"7",(0,4,7,11):"maj7",(0,3,7,10):"m7",(0,3,6,10):"m7b5",(0,3,7,11):"mMaj7",(0,3,6,9):"dim7"}
+KT,KS,KU,KV,KN=range(5)
+def dchord(deg,kind):
+    """chord notes (semitones, absolute from C) + display name for scale degree deg (0..7) in C major"""
+    sc=lambda i: SCM[i%7]+12*(i//7)
+    r=sc(deg)
+    if kind in (KU,KV): iv=(0,2 if kind==KU else 5,7); nm=NOTES12[r%12]+("sus2" if kind==KU else "sus4"); return [(r+i)%12 for i in iv],nm
+    n={KT:3,KS:4,KN:5}[kind]; iv=[sc(deg+2*k)-r for k in range(n)]
+    nm=NOTES12[r%12]+QUAL.get(tuple(iv[:4]),"")+("+9" if kind==KN else "")
+    return [(r+i)%12 for i in iv],nm
+def dlabel(deg,kind,up=False):
+    ns,nm=dchord(deg,kind); return nm," ".join(NOTES12[x] for x in ns[:4])+("+" if len(ns)>4 else "")
+KC={KT:dim((255,214,64)),KS:dim((70,215,230)),KU:dim((255,120,180)),KV:dim((170,225,70)),KN:dim((190,150,255))}
+HARM={}
+for r in range(1,5):
+    for col in range(8):
+        kind=[KT,KS,KU,KV][r-1]; nm,sub=dlabel(col,kind)
+        tonic=(col%7==0 and kind<=KS)
+        HARM[(r,col)]=((65,105,225) if tonic else KC[kind],nm,ROMAN[col]+["","7","sus2","sus4"][r-1],(235,237,242) if tonic else BLK)
+BANKS=[("pop",[[(0,KT),(5,KT),(3,KT),(4,KT)],[(1,KT),(2,KT),(3,KU),(4,KV)],[(0,KS),(3,KS),(5,KS),(4,KS)]]),
+ ("jazz",[[(0,KS),(5,KS),(3,KS),(4,KS)],[(1,KS),(2,KS),(4,KN),(6,KS)],[(0,KN),(3,KN),(1,KN),(5,KN)]])]
+def setdict(rows):
+    D={}
+    for ri,row in enumerate(rows):                       # ri 0 = stable (row 2) .. 2 = colour (row 4)
+        for ci,(deg,kind) in enumerate(row):
+            nm,sub=dlabel(deg,kind)
+            f=[KC[KT],KC[KS],KC[KU]][ri]
+            for half in (0,1): D[(2+ri,ci+4*half)]=(f,nm,("" if half==0 else "+8va ")+ROMAN[deg]+["","7","sus2","sus4","9"][kind],BLK)
+    for c_,(nm,sb) in enumerate([("Inv-","inv -1"),("Inv+","inv +1"),("Oct-","oct -1"),("Oct+","oct +1"),("STRUM","on/off"),("ARP","on/off"),("BASS\nDROP","off,-1,-2")]):
+        D[(1,c_)]=(INVC if c_<2 else TOG,nm,sb,BLK if c_<2 else WTXT)
+    D[(1,7)]=(OFFP,"--","",(150,150,155))
+    return D
+SETS={n:setdict(r) for n,r in BANKS}
+LAYS={"piano":PIANO,"harmonizer":HARM,"chordset":SETS["pop"],"chordset-jazz":SETS["jazz"]}
 def body(c,ox,oy,full=True):
     p=lambda x,y:P(x,y,ox,oy)
     x0,y0=p(208,139); x1,y1=p(960,490)
@@ -92,8 +129,8 @@ def move(c,ox,oy,pads=True,k_labels=True,layout='escala'):
             for col in range(8):
                 x,y=p(EX[col],RY[4-r]); w=56*K; h=40*K
                 n=note(r,col)
-                if layout=='piano':
-                    fill,a1,b1,tc=PIANO[(r,col)]
+                if layout in LAYS:
+                    fill,a1,b1,tc=LAYS[layout][(r,col)]
                 elif col<4:
                     nm=LEFT.get((r,col))
                     if nm is None: fill,a1,b1,tc=OFFP,"--","",(150,150,155)
@@ -160,6 +197,33 @@ sw(ox+1010,ly+34,TOG,"Oct- / Oct+: octave -3..3; STRUM: on/off")
 sw(ox+1010,ly+68,OFFP,"--: unused pad (LED off)",(80,80,84))
 c.t((ox,ly+110),"No quality held = single note; extension alone = Maj. Sus+9 = sus2, Dim+6 = dim7, M7 wins over m7. Root/scale ignored. Small number = pad MIDI note.",F(A,15),DIM,"lm")
 c.save(OUT+"layout-piano.png")
+# ---------- image 1c: harmonizer layout
+W,H=1860,1130
+c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"harmonizer\" (v0.6)",F(AB,30))
+c.t((W/2,68),"Shown for root C, scale major. Column = scale degree, row = chord type; names follow root/scale.",F(A,17),DIM)
+ox,oy=100,140
+move(c,ox,oy,layout='harmonizer')
+p=lambda x,y:P(x,y,ox,oy)
+by=p(208,490)[1]+30; ly=by+30
+sw(ox,ly,KC[KT],"Row 1: triads (1-3-5 stacked inside the scale)")
+sw(ox,ly+34,KC[KS],"Row 2: sevenths (1-3-5-7 inside the scale)")
+sw(ox,ly+68,(65,105,225),"Tonic chords I / I' (rows 1-2)")
+sw(ox+700,ly,KC[KU],"Row 3: sus2 (1-2-5 from the degree's note)")
+sw(ox+700,ly+34,KC[KV],"Row 4: sus4 (1-4-5 from the degree's note)")
+c.t((ox,ly+110),"Big text = chord for root C major; small text = degree. Quality (major, minor, dim, m7b5...) comes from the scale. Small number = pad MIDI note.",F(A,15),DIM,"lm")
+c.save(OUT+"layout-harmonizer.png")
+# ---------- image 1d: chordset layout (pop bank)
+for name,lay,desc in (("pop","chordset","bank pop"),("jazz","chordset-jazz","bank jazz")):
+    c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"chordset\", %s (v0.6)"%desc,F(AB,30))
+    c.t((W/2,68),"Shown for root C, scale major. 12 chords on the left (rows 2-4), repeated one octave higher on the right.",F(A,17),DIM)
+    move(c,ox,oy,layout=lay)
+    sw(ox,ly,KC[KT],"Row 2: stable chords (base)")
+    sw(ox,ly+34,KC[KS],"Row 3: movement (passing, sub-dominant, dominant)")
+    sw(ox,ly+68,KC[KU],"Row 4: colour (extensions, turnarounds, endings)")
+    sw(ox+700,ly,INVC,"Inv- / Inv+ (row 1, left)")
+    sw(ox+700,ly+34,TOG,"Oct- / Oct+ / STRUM / ARP / BASS DROP")
+    c.t((ox,ly+110),"Banks: pop, jazz, ambient, drama (param chordset). root transposes the bank, scale changes its character. Small number = pad MIDI note.",F(A,15),DIM,"lm")
+    c.save(OUT+"layout-chordset-%s.png"%name)
 # ---------- image 2: knob map
 W,H=1860,640
 c=C(W,H); c.t((W/2,36),"ChordGen - the eight encoders (K1-K8)",F(AB,30))
@@ -171,12 +235,11 @@ p=lambda x,y:P(x,y,ox,oy)
 x0,y0=p(208,139); x1,y1=p(960,215)
 c.rr([x0,y0,x1,y1+240],14,fill=BODY,outline=(70,70,75),width=2)
 a=p(225,160); b=p(302,200); c.rr([a[0],a[1],b[0],b[1]],4,fill=(6,6,8),outline=(90,90,95),width=2); c.t(((a[0]+b[0])/2,(a[1]+b[1])/2),"OLED",F(A,13),(120,120,125))
-INFO=[("Voicing","root inv1 inv2\nopen drop2\nspread"),("Perform","off strum slop\narp pattern"),("Rate","1/4 1/8 1/8T\n1/16 1/16T\n1/32 1/32T"),
-("Time / Gate","strum, slop:\n5-150 ms\narp, pattern:\n5-100%"),("Bass","off unison\n-1 oct -2 oct"),("FX type","reverb CC91\nchorus CC93\ndelay CC94\nphaser CC95\ndrive CC77"),
-("FX amount","0-100% to\nCC 0-127\nsmoothed\n30 CC/s max"),("Detune","0-25 cents\nNOT implemented")]
+INFO=[("Root","C C# D D#\nE F F# G\nG# A A# B"),("Scale","major minor\ndorian\nmixolydian\nharm minor"),("Voicing","root inv1 inv2\nopen drop2\nspread"),("Perform","off strum slop\narp pattern"),("Rate","1/4 1/8 1/8T\n1/16 1/16T\n1/32 1/32T"),
+("Time / Gate","strum, slop:\n5-150 ms\narp, pattern:\n5-100%"),("Bass","off unison\n-1 oct -2 oct"),("FX amount","0-100% to\nCC 0-127\nsmoothed\n30 CC/s max")]
 for i,x in enumerate(EX):
     cx,cy=p(x,168); R=14*K
-    un=(i==7)
+    un=False
     c.el([cx-R,cy-R,cx+R,cy+R],fill=(50,50,56),outline=DIM if un else ACC,width=3)
     c.ln([(cx,cy),(cx+R*.5,cy-R*.6)],DIM if un else ACC,3)
     c.t((cx,cy+R+30),"K%d"%(i+1),F(AB,30),DIM if un else ACC)
@@ -184,11 +247,11 @@ for i,x in enumerate(EX):
     for j,l in enumerate(INFO[i][1].split("\n")): c.t((cx,cy+R+104+j*22),l,F(A,15),DIM if un else FG)
 cx,cy=p(929,177); R=16*K; c.el([cx-R,cy-R,cx+R,cy+R],fill=GREY,outline=(80,80,84),width=2)
 c.t((cx,cy+R+26),"Volume",F(A,15),GTXT); c.t((cx,cy+R+48),"(not used)",F(A,13),GTXT)
-c.t((ox,H-70),"Menu-only params: octave (-3..3), root (C..B), scale (major, minor, dorian, mixolydian, harm minor), bpm (40-240, used without MIDI clock), inv_cycle, vel_tilt, bass_drop, layout (escala, piano).",F(A,16),DIM,"lm")
-c.t((ox,H-40),"Knobs map to the eight module knobs in module.json: voicing, mode, rate, ctx, bass, fx_type, fx_amount, detune.",F(A,16),DIM,"lm")
+c.t((ox,H-70),"Menu-only params: fx_type (reverb, chorus, delay, phaser, drive), octave (-3..3), bpm (40-240, used without MIDI clock), inv_cycle, vel_tilt, bass_drop, detune (not implemented), layout, chordset.",F(A,16),DIM,"lm")
+c.t((ox,H-40),"K1 Root and K2 Scale drive the chords in the Harmonizer and Chordset layouts (and the LED colours in Escala).",F(A,16),DIM,"lm")
 c.save(OUT+"knob-map.png")
 # ---------- image 3: status on the OLED
-sc=[("Cm7 /1","key pressed"),("Voicing: drop2","K1 turned"),("Perform: arp","K2 / ARP pad"),("Gate: 60%","K4 in arp/pattern"),("Scale: dorian","menu param"),("FX amt: 35%","K7 turned")]
+sc=[("Cm7 /1","key pressed"),("Voicing: drop2","K3 turned"),("Perform: arp","K4 / ARP pad"),("Gate: 60%","K6 in arp/pattern"),("Scale: dorian","K2 turned"),("FX amt: 35%","K8 turned")]
 def oled(txt):
     im=Image.new("1",(128,64),0); d=ImageDraw.Draw(im); d.fontmode="1"
     f=ImageFont.truetype(M,13); d.text((64,32),txt,font=f,fill=1,anchor="mm"); return im

@@ -306,6 +306,35 @@ int main(int argc, char **argv) {
       char st[600]; sp("layout", "piano"); strcpy(st, gp("state")); sp("layout", "escala"); sp("state", st);
       CHECK(!strcmp(gp("layout"), "piano"), "layout state restore"); sp("layout", "escala"); }
 
+    /* harmonizer + chord set layouts */
+    { flush(); sp("layout", "escala"); sp("mode", "off"); sp("octave", "0"); sp("scale", "major"); sp("root", "C");
+      sp("voicing", "root"); sp("inv_cycle", "0"); sp("bass", "off"); sp("bass_drop", "0");
+      sp("layout", "harmonizer"); CHECK(!strcmp(gp("layout"), "harmonizer"), "layout harmonizer");
+      { int e[] = { 48, 52, 55 }; expect("harm I", note_of(1,0), e, 3); }
+      { int e[] = { 50, 53, 57 }; expect("harm ii", note_of(1,1), e, 3); }
+      { int e[] = { 55, 59, 62, 65 }; expect("harm V7", note_of(2,4), e, 4); }
+      { int e[] = { 59, 62, 65, 69 }; expect("harm vii m7b5", note_of(2,6), e, 4); }
+      { int e[] = { 48, 50, 55 }; expect("harm Isus2", note_of(3,0), e, 3); }
+      { int e[] = { 55, 60, 62 }; expect("harm Vsus4", note_of(4,4), e, 3); }
+      sp("scale", "minor"); { int e[] = { 48, 51, 55 }; expect("harm i minor", note_of(1,0), e, 3); }
+      sp("root", "D"); { int e[] = { 50, 53, 57 }; expect("harm i D minor", note_of(1,0), e, 3); }
+      sp("scale", "major"); sp("root", "C");
+      /* hot revoice: change root while held, shared notes stay, no stuck notes */
+      on(note_of(1,0)); sp("root", "E"); flush(); sp("root", "C"); flush(); off(note_of(1,0)); flush();
+      CHECK(ledger_clear(), "harm revoice no stuck notes");
+      { const char *s = gp("pad_leds"); int a = LEDP(note_of(1,0)), b = LEDP(note_of(1,1)); CHECK(a != 0 && b != 0 && a != b, "harm leds tonic vs other %d %d", a, b); }
+      sp("layout", "chordset"); CHECK(!strcmp(gp("layout"), "chordset"), "layout chordset");
+      { int e[] = { 48, 52, 55 }; expect("set pop slot I", note_of(2,0), e, 3); }
+      { int e[] = { 57, 60, 64 }; expect("set pop slot vi", note_of(2,1), e, 3); }
+      { int e[] = { 60, 64, 67 }; expect("set pop slot I octave up", note_of(2,4), e, 3); }
+      sp("chordset", "jazz"); { int e[] = { 48, 52, 55, 59 }; expect("set jazz slot Imaj7", note_of(2,0), e, 4); }
+      { int e[] = { 48, 52, 55, 59, 62 }; expect("set jazz Imaj9", note_of(4,0), e, 5); }
+      on(note_of(2,0)); sp("chordset", "pop"); flush(); off(note_of(2,0)); flush();
+      CHECK(ledger_clear(), "set bank change no stuck notes");
+      on(note_of(1,1)); flush(); off(note_of(1,1));   /* Inv+ */
+      CHECK(!strcmp(gp("inv_cycle"), "1"), "set layout Inv+ works"); sp("inv_cycle", "0");
+      sp("layout", "escala"); flush(); CHECK(ledger_clear(), "harm/set final clear"); }
+
     flush();
     CHECK(ledger_clear(), "final ledger clear");
     A->destroy_instance(S);

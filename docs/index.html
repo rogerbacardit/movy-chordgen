@@ -25,7 +25,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <main>
 <h1>ChordGen</h1>
 <p class="lead">Motor de acordes MIDI FX para <a href="https://github.com/rogerbacardit/movy-brain">Movy</a> en el Ableton Move (Schwung). Dos layouts de pads (Escala y Piano) y knobs para voicing, strum, arp, bajo y FX.</p>
-<p><a href="https://github.com/rogerbacardit/movy-chordgen">Repositorio en GitHub</a> &middot; versión 0.5.0 &middot; id del módulo <code>chordgen</code></p>
+<p><a href="https://github.com/rogerbacardit/movy-chordgen">Repositorio en GitHub</a> &middot; versión 0.6.0 &middot; id del módulo <code>chordgen</code></p>
 
 <h2>Requisitos</h2>
 <ul>
@@ -34,14 +34,31 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <li>Para compilar: <code>make</code>, un compilador C, y <code>aarch64-linux-gnu-gcc</code> o Docker para el ARM.</li>
 </ul>
 
+<h2>Knobs</h2>
+<figure><img src="img/knob-map.png" alt="Los ocho encoders del Move con las funciones K1 a K8" width="1860" height="640"></figure>
+<div class="table"><table>
+<tr><th>Knob</th><th>Parámetro</th><th>Valores</th></tr>
+<tr><td>K1</td><td>root</td><td>C, C#, D ... B. Manda sobre los acordes en Harmonizer y Chordset (transpone todo; los acordes pulsados se rehacen sin cortarse); en Escala solo colorea los LEDs de la izquierda</td></tr>
+<tr><td>K2</td><td>scale</td><td>major, minor, dorian, mixolydian, harm minor. Mismo efecto que root</td></tr>
+<tr><td>K3</td><td>voicing</td><td>root, inv1, inv2, open, drop2, spread</td></tr>
+<tr><td>K4</td><td>mode</td><td>off (bloque), strum, slop (offsets aleatorios 0-20 ms, +-12 de velocity), arp (ascendente), pattern (ritmo fijo de 8 pasos: x.xx.xx.)</td></tr>
+<tr><td>K5</td><td>rate</td><td>1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T</td></tr>
+<tr><td>K6</td><td>ctx</td><td>Strum/Slop: retardo 5-150 ms; Arp/Pattern: gate 5-100%</td></tr>
+<tr><td>K7</td><td>bass</td><td>off, unison, -1 oct, -2 oct (voz extra)</td></tr>
+<tr><td>K8</td><td>fx_amount</td><td>0-100% a CC 0-127, suavizado, máx. 30 CC/s. El tipo de efecto es el parámetro de menú <code>fx_type</code> (reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77)</td></tr>
+</table></div>
+<p>Solo en el menú: <code>layout</code> (escala, piano, harmonizer, chordset), <code>chordset</code> (pop, jazz, ambient, drama), <code>fx_type</code>, <code>octave</code> (-3..3), <code>bpm</code> (40-240, sin MIDI clock), <code>inv_cycle</code>, <code>vel_tilt</code>, <code>bass_drop</code>, <code>detune</code> (guardado, no implementado). En Piano, <code>root</code>/<code>scale</code> se ignoran.</p>
+
 <h2>Pads</h2>
-<p>4 filas x 8 columnas (fila 1 = abajo), notas MIDI 36 a 67. El parámetro de menú <code>layout</code> elige qué hace cada pad; no está en ningún knob, así que K1-K8 son iguales en los dos layouts.</p>
+<p>4 filas x 8 columnas (fila 1 = abajo), notas MIDI 36 a 67. El parámetro de menú <code>layout</code> elige qué hace cada pad. K1-K8 son iguales en todos los layouts.</p>
 <div class="table"><table>
 <tr><th><code>layout</code></th><th>Distribución</th><th>Historia</th></tr>
 <tr><td><code>escala</code> (por defecto)</td><td>teclado cromático + 12 pads de acorde</td><td>teclado de la v0.5, pads de acorde de la v0.3</td></tr>
 <tr><td><code>piano</code></td><td>teclado de piano + botones de calidad y extensión</td><td>la de ChordGen v0.2</td></tr>
+<tr><td><code>harmonizer</code></td><td>cada pad es un acorde diatónico de <code>root</code>/<code>scale</code> (grados I-VII + I' x tríada/7ª/sus2/sus4)</td><td>v0.6</td></tr>
+<tr><td><code>chordset</code></td><td>banco de 12 acordes (parámetro <code>chordset</code>: pop, jazz, ambient, drama), repetido una octava arriba a la derecha</td><td>v0.6</td></tr>
 </table></div>
-<p>Los dos usan el mismo motor: voicing, modos Perform, bajo, Bass Drop, <code>vel_tilt</code> y FX funcionan igual. Al cambiar de layout se sueltan todas las notas que suenan, se olvidan los botones mantenidos y los LEDs pasan a los colores del nuevo layout.</p>
+<p>Todos usan el mismo motor: voicing, modos Perform, bajo, Bass Drop, <code>vel_tilt</code> y FX funcionan igual. Al cambiar de layout se sueltan todas las notas que suenan, se olvidan los botones mantenidos y los LEDs pasan a los colores del nuevo layout.</p>
 
 <h3>Layout Escala</h3>
 <figure><img src="img/layout-escala.png" alt="Vista cenital del Ableton Move con el layout Escala de ChordGen sobre pads y encoders" width="1860" height="1130">
@@ -63,7 +80,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <tr><td>2</td><td>Dim 0,3,6</td><td>m7b5 0,3,6,10</td><td>Aug 0,4,8</td><td>Dim7 0,3,6,9</td></tr>
 <tr><td>1 (abajo)</td><td>Inversión (0-3)</td><td>Strum on/off</td><td>Arp on/off</td><td>Bass Drop (off / -1 / -2 oct)</td></tr>
 </table></div>
-<p>Strum y Arp fijan el modo Perform (K2): se iluminan cuando están activos y al pulsarlos otra vez vuelve a Off. Cambiar acorde, voicing o bajo con teclas mantenidas revoicea en el sitio, y las notas compartidas siguen sonando.</p>
+<p>Strum y Arp fijan el modo Perform (K4): se iluminan cuando están activos y al pulsarlos otra vez vuelve a Off. Cambiar acorde, voicing o bajo con teclas mantenidas revoicea en el sitio, y las notas compartidas siguen sonando.</p>
 
 <h3>Layout Piano</h3>
 <figure><img src="img/layout-piano.png" alt="Vista cenital del Ableton Move con el layout Piano de ChordGen: teclado de piano abajo y botones de calidad y extensión arriba" width="1860" height="1130">
@@ -83,20 +100,39 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <li>Cambiar calidad, extensión, inversión u octava con teclas mantenidas revoicea en el sitio.</li>
 </ul>
 
-<h2>Knobs</h2>
-<figure><img src="img/knob-map.png" alt="Los ocho encoders del Move con las funciones K1 a K8" width="1860" height="640"></figure>
+<h3>Layout Harmonizer</h3>
+<figure><img src="img/layout-harmonizer.png" alt="Vista cenital del Move con el layout Harmonizer de ChordGen: acordes diatónicos por grado y tipo" width="1860" height="1130">
+<figcaption>Harmonizer en Do mayor: cada columna es un grado (I a VII e I'), cada fila un tipo de acorde. Con otro <code>root</code>/<code>scale</code> cambian los nombres y las calidades. El número pequeño es la nota MIDI del pad.</figcaption></figure>
+<p>Cada pad toca un acorde construido con los grados de la escala de <code>root</code> + <code>scale</code> (major, minor, dorian, mixolydian, harm minor). La columna es el grado y la fila el tipo de acorde (fila 1 = abajo):</p>
+<pre>fila 4:  Isus4  IIsus4 IIIsus4 IVsus4 Vsus4 VIsus4 VIIsus4 I'sus4
+fila 3:  Isus2  IIsus2 IIIsus2 IVsus2 Vsus2 VIsus2 VIIsus2 I'sus2
+fila 2:  I7     II7    III7    IV7    V7    VI7    VII7    I'7
+fila 1:  I      II     III     IV     V     VI     VII     I'</pre>
+<ul>
+<li><strong>Tríadas (fila 1) y séptimas (fila 2)</strong> apilan terceras <em>dentro de la escala</em>, así que la calidad (mayor, menor, disminuido, m7b5, maj7, 7, m7...) sale sola en cada grado. En Do mayor: I = C, ii = Dm, vii = Bdim; V7 = G7, vii7 = Bm7b5.</li>
+<li><strong>sus2 / sus4 (filas 3-4)</strong> usan intervalos fijos (1-2-5 / 1-4-5) desde la nota de ese grado.</li>
+<li>LEDs: acordes de tónica (I, I') en azul, el resto coloreado por tipo, blanco al pulsar.</li>
+<li><code>octave</code> desplaza todo; voicing (K3), <code>inv_cycle</code>, bajo, <code>bass_drop</code>, modos Perform (K4-K6) y FX funcionan igual que en los otros layouts. Strum, Arp e Inv no son pads aquí: usa K4 y los parámetros de menú <code>inv_cycle</code> / <code>bass_drop</code>.</li>
+</ul>
+
+<h3>Layout Chordset</h3>
+<figure><img src="img/layout-chordset-pop.png" alt="Vista cenital del Move con el layout Chordset de ChordGen, banco pop" width="1860" height="1130">
+<figcaption>Banco <code>pop</code> en Do mayor: 12 acordes a la izquierda (filas 2-4) repetidos una octava arriba a la derecha; fila 1 con botones.</figcaption></figure>
+<figure><img src="img/layout-chordset-jazz.png" alt="Vista cenital del Move con el layout Chordset de ChordGen, banco jazz" width="1860" height="1130">
+<figcaption>Banco <code>jazz</code> en Do mayor: mismas posiciones, acordes con séptimas y novenas.</figcaption></figure>
+<p>12 acordes seleccionados por banco, elegido con el parámetro <code>chordset</code>, en 3 filas x 4 pads en la mitad izquierda (filas 2-4); la mitad derecha repite los mismos 12 una octava más arriba. Las filas se agrupan por función: <strong>fila 2 = estables</strong> (base), <strong>fila 3 = movimiento</strong> (paso / subdominante / dominante), <strong>fila 4 = color</strong> (extensiones, para giros y finales).</p>
+<p>Los acordes se construyen con grados de la escala: <code>root</code> transpone todo el banco y <code>scale</code> cambia su carácter. Los números romanos de abajo son para mayor; en menor los mismos grados dan i, iv, v...</p>
 <div class="table"><table>
-<tr><th>Knob</th><th>Parámetro</th><th>Valores</th></tr>
-<tr><td>K1</td><td>voicing</td><td>root, inv1, inv2, open, drop2, spread</td></tr>
-<tr><td>K2</td><td>mode</td><td>off (bloque), strum, slop (offsets aleatorios 0-20 ms, +-12 de velocity), arp (ascendente), pattern (ritmo fijo de 8 pasos: x.xx.xx.)</td></tr>
-<tr><td>K3</td><td>rate</td><td>1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T</td></tr>
-<tr><td>K4</td><td>ctx</td><td>Strum/Slop: retardo 5-150 ms; Arp/Pattern: gate 5-100%</td></tr>
-<tr><td>K5</td><td>bass</td><td>off, unison, -1 oct, -2 oct (voz extra)</td></tr>
-<tr><td>K6</td><td>fx_type</td><td>reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77</td></tr>
-<tr><td>K7</td><td>fx_amount</td><td>0-100% a CC 0-127, suavizado, máx. 30 CC/s</td></tr>
-<tr><td>K8</td><td>detune</td><td>0-25 cents. Solo parámetro, no implementado.</td></tr>
+<tr><th>Banco</th><th>Fila 2 (estables)</th><th>Fila 3 (movimiento)</th><th>Fila 4 (color)</th></tr>
+<tr><td><code>pop</code></td><td>I, vi, IV, V</td><td>ii, iii, IVsus2, Vsus4</td><td>I7, IV7, vi7, V7</td></tr>
+<tr><td><code>jazz</code></td><td>I7, vi7, IV7, V7</td><td>ii7, iii7, V9, vii7</td><td>I9, IV9, ii9, vi9</td></tr>
+<tr><td><code>ambient</code></td><td>Isus2, IVsus2, vi7, Isus4</td><td>iisus2, Vsus2, iii7, IVsus4</td><td>I9, IV9, vi9, Vsus4</td></tr>
+<tr><td><code>drama</code></td><td>I, vi, IV, iii</td><td>vii, V, ii, IV7</td><td>I7, vi7, V7, ii7</td></tr>
 </table></div>
-<p>Solo en el menú: <code>octave</code> (-3..3), <code>root</code> (C..B), <code>scale</code> (major, minor, dorian, mixolydian, harm minor), <code>bpm</code> (40-240, sin MIDI clock), <code>inv_cycle</code>, <code>vel_tilt</code>, <code>bass_drop</code>, <code>layout</code> (escala, piano).</p>
+<p>Los acordes "9" son apilados de cinco notas: 1-3-5-7-9 dentro de la escala. La fila 1 son botones: <code>Inv-</code>, <code>Inv+</code>, <code>Oct-</code>, <code>Oct+</code> (izquierda), <code>Strum</code>, <code>Arp</code>, <code>BassDrop</code> (derecha, el último pad no hace nada).</p>
+
+<h3>Cambios en caliente</h3>
+<p>Cambiar <code>root</code>, <code>scale</code>, <code>chordset</code>, voicing, <code>inv_cycle</code>, <code>octave</code>, bajo o <code>bass_drop</code> con pads pulsados <strong>rehace el acorde sin cortarlo</strong>: las notas compartidas entre el acorde viejo y el nuevo siguen sonando y solo las que cambian reciben note-off / note-on. Cambiar <code>layout</code> o el modo Perform suelta y reinicia todo limpiamente. Stop (0xFC), CC123, CC120 y <code>panic</code> sueltan todas las notas.</p>
 
 <h2>Pantalla</h2>
 <p>El módulo expone <code>status_text</code> y Movy lo muestra: el nombre del acorde (p. ej. <code>Cm7 /1</code>) al pulsar una tecla, y <code>Nombre: valor</code> al mover un knob.</p>

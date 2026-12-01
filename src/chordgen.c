@@ -20,6 +20,11 @@
  *   row 3: 6   m7  M7  9   | Aug  add11 13  Strum    (extensions held; Aug = quality; Strum toggle)
  *   row 2: C#  D#  --  F#  | G#   A#   --   --       (black keys)
  *   row 1: C   D   E   F   | G    A    B    C'       (white keys, C = C3 + 12*octave; root/scale ignored)
+ * Layout "harmonizer": every pad is a diatonic chord from root/scale. col = degree I..VII + I',
+ *   row 1 = triad, 2 = 7th, 3 = sus2, 4 = sus4 (diatonic stacking follows the scale; sus fixed intervals).
+ * Layout "chordset": param chordset (pop|jazz|ambient|drama) = bank of 12 chords on rows 2-4 of the
+ *   left half (row 2 stable, 3 movement, 4 colour); right half repeats them one octave up. Row 1:
+ *   Inv- Inv+ Oct- Oct+ | Strum Arp BassDrop. Root/scale transpose and re-colour the bank.
  * Switching layout releases every held note and clears held buttons.
  *
  * All MIDI leaves through one event queue; at most 16 messages are returned per call
@@ -43,8 +48,10 @@
 #define FX_HZ 30
 
 enum { R_NONE, R_KEY, R_CHORD, R_INV, R_STRUM, R_ARP, R_BDROP,
-       R_PKEY, R_QUAL, R_EXT, R_INVM, R_INVP, R_OCTM, R_OCTP };      /* R_PKEY.. : piano layout */
-enum { LAY_ESCALA, LAY_PIANO, NLAY };
+       R_PKEY, R_QUAL, R_EXT, R_INVM, R_INVP, R_OCTM, R_OCTP,
+       R_DIA, R_SET };      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
+enum { LAY_ESCALA, LAY_PIANO, LAY_HARM, LAY_SET, NLAY };
+enum { K_TRI, K_SEV, K_SUS2, K_SUS4, K_NINE, NKIND };   /* diatonic chord kinds */
 enum { Q_DIM, Q_MIN, Q_MAJ, Q_SUS, Q_AUG, NQ };
 enum { E_6, E_M7M, E_M7, E_9, E_11, E_13, NEXT };   /* E_M7M = minor 7th ("m7"), E_M7 = major 7th ("M7") */
 enum { M_OFF, M_STRUM, M_SLOP, M_ARP, M_PATTERN };
@@ -63,6 +70,19 @@ static const struct { const char *sfx; int n; int iv[4]; } CH[12] = {
 
 static const int SCALES[5][7] = { { 0,2,4,5,7,9,11 }, { 0,2,3,5,7,8,10 }, { 0,2,3,5,7,9,10 },
                                   { 0,2,4,5,7,9,10 }, { 0,2,3,5,7,8,11 } };
+/* Chord Set banks: 12 slots = 3 rows x 4 (row 2 stable, row 3 movement, row 4 colour), each
+ * { scale degree 0..6, kind }. Built from the scale, so root/scale transpose and re-colour them. */
+#define SL(d, k) { d, k }
+static const struct { int deg, kind; } BANKS[4][12] = {
+  /* pop    */ { SL(0,K_TRI), SL(5,K_TRI), SL(3,K_TRI), SL(4,K_TRI),  SL(1,K_TRI), SL(2,K_TRI), SL(3,K_SUS2), SL(4,K_SUS4),
+                 SL(0,K_SEV), SL(3,K_SEV), SL(5,K_SEV), SL(4,K_SEV) },
+  /* jazz   */ { SL(0,K_SEV), SL(5,K_SEV), SL(3,K_SEV), SL(4,K_SEV),  SL(1,K_SEV), SL(2,K_SEV), SL(4,K_NINE), SL(6,K_SEV),
+                 SL(0,K_NINE), SL(3,K_NINE), SL(1,K_NINE), SL(5,K_NINE) },
+  /* ambient*/ { SL(0,K_SUS2), SL(3,K_SUS2), SL(5,K_SEV), SL(0,K_SUS4), SL(1,K_SUS2), SL(4,K_SUS2), SL(2,K_SEV), SL(3,K_SUS4),
+                 SL(0,K_NINE), SL(3,K_NINE), SL(5,K_NINE), SL(4,K_SUS4) },
+  /* drama  */ { SL(0,K_TRI), SL(5,K_TRI), SL(3,K_TRI), SL(2,K_TRI),  SL(6,K_TRI), SL(4,K_TRI), SL(1,K_TRI), SL(3,K_SEV),
+                 SL(0,K_SEV), SL(5,K_SEV), SL(4,K_SEV), SL(1,K_SEV) } };
+#undef SL
 /* Arp/Pattern rate in beats (quarter notes): 1/4 1/8 1/8T 1/16 1/16T 1/32 1/32T */
 static const double RATE_BEATS[7] = { 1.0, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125, 1.0 / 12 };
 static const int PATTERN[8] = { 1, 0, 1, 1, 0, 1, 1, 0 };     /* chord hits per step */
@@ -97,6 +117,14 @@ static void init_pads(void) {
     for (int c = 0; c < 8; c++) SET(1, c, R_PKEY, white[c]);
     SET(2,0,R_PKEY,1); SET(2,1,R_PKEY,3); SET(2,3,R_PKEY,6); SET(2,4,R_PKEY,8); SET(2,5,R_PKEY,10);
 #undef SET
+    for (int r = 1; r <= 4; r++)
+        for (int c = 0; c < 8; c++) {
+            int pi = note_of(r, c) - NOTE_BASE;
+            g_pads[LAY_HARM][pi] = (pad_t){ R_DIA, c | (r - 1) << 3 };      /* col = degree 0..7, row = kind */
+            if (r >= 2) g_pads[LAY_SET][pi] = (pad_t){ R_SET, (r - 2) * 4 + (c % 4) + 16 * (c / 4) };
+        }
+    { static const int tg[8] = { R_INVM, R_INVP, R_OCTM, R_OCTP, R_STRUM, R_ARP, R_BDROP, R_NONE };
+      for (int c = 0; c < 8; c++) g_pads[LAY_SET][note_of(1, c) - NOTE_BASE] = (pad_t){ tg[c], 0 }; }
     g_pads_init = 1;
 }
 
@@ -116,8 +144,9 @@ typedef struct { int key, idx, vel, delay; } pend_t;
 typedef struct { const char *key, *label; size_t off; int lo, hi, def; const char *const *opts; } prm_t;
 
 typedef struct {
-    int voicing, mode, rate, ctx, bass, fx_type, fx_amount, detune;     /* K1..K8 */
+    int voicing, mode, rate, ctx, bass, fx_type, fx_amount, detune;     /* knobs K1..K8: root scale voicing mode rate ctx bass fx_amount (fx_type, detune: menu) */
     int octave, root, scale, bpm, inv_cycle, vel_tilt, bass_drop, layout; /* menu / toggles */
+    int chordset;                                                       /* Chord Set bank 0..3 */
     int q_held[NQ], e_held[NEXT];                                       /* piano: held buttons */
     int stack[12], nstack;                                              /* held chord pads */
     int pad_down[NPADS];
@@ -142,25 +171,27 @@ static const char *const O_BASS[] = { "off", "unison", "-1 oct", "-2 oct" };
 static const char *const O_FX[] = { "reverb", "chorus", "delay", "phaser", "drive" };
 static const char *const O_ROOT[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
 static const char *const O_SCALE[] = { "major", "minor", "dorian", "mixolydian", "harm minor" };
-static const char *const O_LAYOUT[] = { "escala", "piano" };
+static const char *const O_LAYOUT[] = { "escala", "piano", "harmonizer", "chordset" };
+static const char *const O_SET[] = { "pop", "jazz", "ambient", "drama" };
 #define F(f) offsetof(inst_t, f)
-static const prm_t PRM[] = {
+static const prm_t PRM[] = {      /* first 8 = knobs K1..K8 */
+    { "root",      "Root",     F(root),      0, 11,  0,   O_ROOT },
+    { "scale",     "Scale",    F(scale),     0, 4,   0,   O_SCALE },
     { "voicing",   "Voicing",  F(voicing),   0, 5,   0,   O_VOI },
     { "mode",      "Perform",  F(mode),      0, 4,   0,   O_MODE },
     { "rate",      "Rate",     F(rate),      0, 6,   3,   O_RATE },
     { "ctx",       "Time/Gate",F(ctx),       0, 100, 40,  NULL },
     { "bass",      "Bass",     F(bass),      0, 3,   0,   O_BASS },
-    { "fx_type",   "FX",       F(fx_type),   0, 4,   0,   O_FX },
     { "fx_amount", "FX amt",   F(fx_amount), 0, 100, 0,   NULL },
+    { "fx_type",   "FX",       F(fx_type),   0, 4,   0,   O_FX },
     { "detune",    "Detune",   F(detune),    0, 25,  0,   NULL },
     { "octave",    "Octave",   F(octave),    -3, 3,  0,   NULL },
-    { "root",      "Root",     F(root),      0, 11,  0,   O_ROOT },
-    { "scale",     "Scale",    F(scale),     0, 4,   0,   O_SCALE },
     { "bpm",       "BPM",      F(bpm),       40, 240, 120, NULL },
     { "inv_cycle", "Inv cycle",F(inv_cycle), 0, 3,   0,   NULL },
     { "vel_tilt",  "Vel tilt", F(vel_tilt),  -50, 50, 0,  NULL },
     { "bass_drop", "Bass drop",F(bass_drop), 0, 2,   0,   NULL },
-    { "layout",    "Layout",   F(layout),    0, 1,   0,   O_LAYOUT },
+    { "layout",    "Layout",   F(layout),    0, 3,   0,   O_LAYOUT },
+    { "chordset",  "Chord set",F(chordset),  0, 3,   0,   O_SET },
 };
 #undef F
 #define NPRM ((int)(sizeof PRM / sizeof PRM[0]))
@@ -360,15 +391,49 @@ static int piano_chord(const inst_t *I, int *iv, char *sfx, int sl) {
     return n;
 }
 
+/* Diatonic chord (harmonizer / chord set): stacked scale thirds from `deg` (0..7, 7 = octave),
+ * or fixed sus intervals from that degree's note. Fills m[] with intervals above the chord root,
+ * returns the count; *rootn = chord root note, sfx = quality name. */
+static int dia_chord(const inst_t *I, int up, int deg, int kind, int *m, int *rootn, char *sfx, int sl) {
+    const int *sc = SCALES[I->scale];
+    int base = KEY_BASE + 12 * I->octave + 12 * up + I->root;
+    int r = base + sc[deg % 7] + 12 * (deg / 7), n;
+    *rootn = fold(r);
+    if (kind == K_SUS2 || kind == K_SUS4) {
+        n = 3; m[0] = 0; m[1] = kind == K_SUS2 ? 2 : 5; m[2] = 7;
+        snprintf(sfx, sl, "%s", kind == K_SUS2 ? "sus2" : "sus4");
+        return n;
+    }
+    n = kind == K_TRI ? 3 : kind == K_SEV ? 4 : 5;
+    for (int k = 0; k < n; k++) { int i = deg + 2 * k; m[k] = base + sc[i % 7] + 12 * (i / 7) - r; }
+    int nm = n > 4 ? 4 : n;
+    sfx[0] = 0;
+    for (int c = 0; c < 12; c++) {
+        if (CH[c].n != nm) continue;
+        int ok = 1;
+        for (int k = 0; k < nm; k++) ok &= CH[c].iv[k] == m[k];
+        if (ok) { snprintf(sfx, sl, "%s%s", CH[c].sfx, n > 4 ? "+9" : ""); break; }
+    }
+    return n;
+}
+
 static int active_chord(const inst_t *I) { return I->nstack ? I->stack[I->nstack - 1] : -1; }
 
 static void key_build(inst_t *I, key_t_ *K) {
-    int piano = I->layout == LAY_PIANO;
+    int piano = I->layout == LAY_PIANO, dia = I->layout >= LAY_HARM;
     int root = fold(KEY_BASE + 12 * I->octave + K->deg);          /* deg = semitone 0..12, both layouts */
     int m[MAXN], n, ch;
     memset(K->note, 0, sizeof K->note); memset(K->sounded, 0, sizeof K->sounded);
     K->sfx[0] = 0;
-    if (piano) {
+    if (dia) {
+        int deg = K->deg & 7, kind = K->deg >> 3 & 7, up = 0;
+        if (I->layout == LAY_SET) {
+            int s = K->deg & 15; up = K->deg >> 4 & 1;
+            deg = BANKS[I->chordset][s].deg; kind = BANKS[I->chordset][s].kind;
+        }
+        n = dia_chord(I, up, deg, kind, m, &root, K->sfx, sizeof K->sfx);
+        ch = 0;
+    } else if (piano) {
         n = piano_chord(I, m, K->sfx, sizeof K->sfx);
         ch = n > 1 ? 0 : -1;
     } else {
@@ -580,7 +645,7 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     pad_t d = g_pads[I->layout][pad];
     I->pad_down[pad] = down;
     switch (d.role) {
-    case R_KEY: case R_PKEY:
+    case R_KEY: case R_PKEY: case R_DIA: case R_SET:
         if (down) key_press(I, pad, m[0] & 15, m[2]); else key_release(I, pad);
         break;
     case R_CHORD:
@@ -682,15 +747,15 @@ static void set_one(inst_t *I, const char *k, const char *v, int notify) {
         else {
             PV(I, p) = nv;
             if (!strcmp(k, "voicing") || !strcmp(k, "bass") || !strcmp(k, "octave") || !strcmp(k, "root") ||
-                !strcmp(k, "scale") || !strcmp(k, "inv_cycle") || !strcmp(k, "bass_drop")) revoice_held(I);
+                !strcmp(k, "scale") || !strcmp(k, "chordset") || !strcmp(k, "inv_cycle") || !strcmp(k, "bass_drop")) revoice_held(I);
         }
-        if (notify && i < 8) {
+        if (notify) {
             char b[40];
             if (!strcmp(k, "ctx")) {
                 if (I->mode >= M_ARP) snprintf(b, sizeof b, "Gate: %d%%", gate_pct(I));
                 else snprintf(b, sizeof b, "Strum: %dms", strum_ms(I));
             } else if (p->opts) snprintf(b, sizeof b, "%s: %s", p->label, p->opts[nv - p->lo]);
-            else snprintf(b, sizeof b, "%s: %d%s", p->label, nv, !strcmp(k, "fx_amount") ? "%" : "c");
+            else snprintf(b, sizeof b, "%s: %d%s", p->label, nv, !strcmp(k, "fx_amount") ? "%" : !strcmp(k, "detune") ? "c" : "");
             bump_status(I, b);
         }
         return;
@@ -721,6 +786,14 @@ static int pad_color(const inst_t *I, int pad) {
     pad_t d = g_pads[I->layout][pad];
     switch (d.role) {
     case R_PKEY: return I->ky[pad].active ? L_WHITE : L_LIGHT_GREY;    /* black keys lit like white ones */
+    case R_DIA: case R_SET: {
+        static const int kc[NKIND] = { 77, 92, 115, 99, 72 };
+        int deg, kind;
+        if (d.role == R_DIA) { deg = d.arg & 7; kind = d.arg >> 3 & 7; }
+        else { int s = d.arg & 15; deg = BANKS[I->chordset][s].deg; kind = BANKS[I->chordset][s].kind; }
+        if (I->ky[pad].active) return L_WHITE;
+        return deg % 7 == 0 && kind <= K_SEV ? L_ROYAL_BLUE : kc[kind];
+    }
     case R_QUAL: {
         static const int br[NQ] = { L_PINK, L_BLUE, L_YELLOW, L_LIME, L_ORANGE };
         static const int di[NQ] = { 115, 99, 77, 81, 72 };

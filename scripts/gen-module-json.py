@@ -16,35 +16,43 @@ piano = {(4,0):"Dim",(4,1):"Min",(4,2):"Maj",(4,3):"Sus",(3,0):"6",(3,1):"m7",(3
          (2,0):"C#",(2,1):"D#",(2,3):"F#",(2,4):"G#",(2,5):"A#"}
 for c, n in enumerate(["C","D","E","F","G","A","B","C'"]): piano[(1, c)] = n
 plab = {note_of(r, c): n for (r, c), n in piano.items()}
+# layout "harmonizer": col = scale degree I..VII + I', row 1..4 = triad / 7th / sus2 / sus4
+rom = ["I","II","III","IV","V","VI","VII","I'"]
+hk = ["","7","sus2","sus4"]
+hlab = {note_of(r, c): rom[c] + hk[r-1] for r in range(1, 5) for c in range(8)}
+# layout "chordset": rows 2-4 = stable / movement / colour, 12 slots, right half = same one octave up
+slab = {note_of(r, c): "Set %s%d%s" % ("ABC"[r-2], c % 4 + 1, "'" if c >= 4 else "") for r in range(2, 5) for c in range(8)}
+for c, n in enumerate(["Inv-","Inv+","Oct-","Oct+","Strum","Arp","BassDrop"]): slab[note_of(1, c)] = n
 def E(key, name, short, opts, d=0): return dict(key=key,name=name,short_name=short,type="enum",options_as_string=True,options=opts,default=d)
 def P(key, name, short, mn, mx, d, step=1): return dict(key=key,name=name,short_name=short,type="int",min=mn,max=mx,default=d,step=step)
 knob_params = [
+  E("root","Root","ROOT",["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]),
+  E("scale","Scale","SCL",["major","minor","dorian","mixolydian","harm minor"]),
   E("voicing","Voicing","VOI",["root","inv1","inv2","open","drop2","spread"]),
   E("mode","Perform","PRF",["off","strum","slop","arp","pattern"]),
   E("rate","Rate","RATE",["1/4","1/8","1/8T","1/16","1/16T","1/32","1/32T"],3),
   P("ctx","Strum ms / Gate %","T/G",0,100,40),
   E("bass","Bass","BASS",["off","unison","-1 oct","-2 oct"]),
-  E("fx_type","FX Type","FX",["reverb","chorus","delay","phaser","drive"]),
   P("fx_amount","FX Amount","AMT",0,100,0),
-  P("detune","Detune (no-op)","DET",0,25,0),
 ]
 menu_params = [
+  E("fx_type","FX Type","FX",["reverb","chorus","delay","phaser","drive"]),
+  P("detune","Detune (no-op)","DET",0,25,0),
   P("octave","Octave","OCT",-3,3,0),
-  E("root","Root","ROOT",["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]),
-  E("scale","Scale","SCL",["major","minor","dorian","mixolydian","harm minor"]),
   P("bpm","BPM (no clock)","BPM",40,240,120),
   P("inv_cycle","Inv Cycle","INV",0,3,0),
   P("vel_tilt","Velocity Tilt","TILT",-50,50,0,5),
   P("bass_drop","Bass Drop","BD",0,2,0),
-  E("layout","Layout","LAY",["escala","piano"]),
+  E("layout","Layout","LAY",["escala","piano","harmonizer","chordset"]),
+  E("chordset","Chord Set","SET",["pop","jazz","ambient","drama"]),
 ]
 params = knob_params + menu_params
 knobs = [p["key"] for p in knob_params]
 levels = {"root": {"name":"ChordGen","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
-    levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--"), "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.5.0",
-     "description":"ChordGen chord engine: two pad layouts (escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+    levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--") + " / " + hlab.get(36+i, "--") + " / " + slab.get(36+i, "--"), "note": 36+i, "knobs": []}
+m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.6.0",
+     "description":"ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
        "ui_hierarchy":{"pad_layout":"drums","pad_leds_param":"pad_leds","status_text_param":"status_text","levels":levels}},

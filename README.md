@@ -2,7 +2,7 @@
 
 **Illustrated manual: https://rogerbacardit.github.io/movy-chordgen/**
 
-**MIDI FX** module for [Movy](https://github.com/rogerbacardit/movy-brain) on the Ableton Move (Schwung). It is a chord engine with two pad layouts (parameter `layout`): **Escala** (chromatic piano keyboard on the left, chord buttons and toggles on the right) and **Piano** (chromatic keyboard with quality and extension buttons). In both layouts the knobs control voicing, perform mode (strum, slop, arp, pattern), bass and FX CCs.
+**MIDI FX** module for [Movy](https://github.com/rogerbacardit/movy-brain) on the Ableton Move (Schwung). It is a chord engine with four pad layouts (parameter `layout`): **Escala** (chromatic piano keyboard on the left, chord buttons and toggles on the right), **Piano** (chromatic keyboard with quality and extension buttons), **Harmonizer** (diatonic chords from root/scale) and **Chordset** (banks of 12 chords for pop, jazz, ambient or drama). In all layouts the knobs control voicing, perform mode (strum, slop, arp, pattern), bass and FX CCs.
 
 The module id, the folder and the `dsp.so` are still `chordgen`, so existing installs (`modules/midi_fx/chordgen`) keep working.
 
@@ -16,20 +16,39 @@ The module id, the folder and the `dsp.so` are still `chordgen`, so existing ins
 * Movy with **`ui-module-leds-v14.js`** (branch `module-leds`, commit `22279ed1`), which lets `midi_fx1` control the pads and their LEDs. Without that version the module still sounds the same but has no lit pads and no status text.
 * To build: `make` and a C compiler; for ARM, `aarch64-linux-gnu-gcc` or Docker.
 
+## Knobs
+
+![Knob map](docs/img/knob-map.png)
+
+| Knob | Parameter | Values |
+|------|-----------|--------|
+| K1 | root | C, C#, D ... B. Drives the chords in Harmonizer and Chordset (transposes everything, held chords revoice in place); colours the left-pad LEDs in Escala |
+| K2 | scale | major, minor, dorian, mixolydian, harm minor. Same effect as root |
+| K3 | voicing | root, inv1, inv2, open, drop2, spread |
+| K4 | mode | off (block), strum, slop (random offsets 0-20 ms, +-12 velocity), arp (ascending), pattern (fixed 8-step rhythm: x.xx.xx.) |
+| K5 | rate | 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T (Arp/Pattern) |
+| K6 | ctx | Strum/Slop: 5-150 ms delay between notes; Arp/Pattern: gate 5-100% |
+| K7 | bass | off, unison (pressed root at its own pitch), -1 oct, -2 oct (extra voice) |
+| K8 | fx_amount | 0-100% to CC 0-127, smoothed, max 30 CC/s; the effect type is the menu parameter `fx_type` (reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77); the previous type returns to 0 |
+
+Menu-only parameters: `layout` (escala, piano, harmonizer, chordset), `chordset` (pop, jazz, ambient, drama), `fx_type`, `octave` (-3..3), `bpm` (40-240, used when there is no MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`, `detune` (stored, not implemented). In Piano, `root`/`scale` are ignored.
+
 ## Pads
 
 4 rows x 8 columns (row 1 = bottom), two 4x4 halves. MIDI notes run from 36 (bottom left) to 67.
 
 ### Layouts: the `layout` parameter
 
-The `layout` menu parameter chooses what each pad does. It is not on any knob: K1-K8 are the same in both layouts.
+The `layout` menu parameter chooses what each pad does. K1-K8 are the same in every layout.
 
 | `layout` | Arrangement | History |
 |----------|-------------|---------|
 | `escala` (default) | chromatic piano keyboard + 12 chord pads | chord pads from ChordGen v0.3, keyboard from v0.5 |
 | `piano` | piano keyboard + quality and extension buttons | the ChordGen v0.2 one |
+| `harmonizer` | every pad is a diatonic chord of `root`/`scale` (degrees I-VII + I' x triad/7th/sus2/sus4) | v0.6 |
+| `chordset` | bank of 12 chords (`chordset` param: pop, jazz, ambient, drama), repeated an octave higher on the right | v0.6 |
 
-Both layouts use the same engine: voicing (K1), Perform modes (K2-K4), bass (K5), Bass Drop, `vel_tilt` and FX work the same. Switching layout releases every sounding note, forgets held buttons, and the pad LEDs switch to the new layout's colours.
+All layouts use the same engine: voicing (K3), Perform modes (K4-K6), bass (K7), Bass Drop, `vel_tilt` and FX work the same. Switching layout releases every sounding note, forgets held buttons, and the pad LEDs switch to the new layout's colours.
 
 ### Escala layout
 
@@ -53,7 +72,7 @@ With no chord pad held it plays single notes; with a chord pad held, the pressed
 | 2 | Dim 0,3,6 | m7b5 0,3,6,10 | Aug 0,4,8 | Dim7 0,3,6,9 |
 | 1 (bottom) | Inversion (cycles 0-3) | Strum on/off | Arp on/off | Bass Drop (off / -1 / -2 oct) |
 
-The Strum and Arp pads set the Perform mode (K2): they light up while that mode is active, and pressing them again returns to Off. Changing chord, voicing or bass while keys are held **revoices in place** (shared notes keep sounding).
+The Strum and Arp pads set the Perform mode (K4): they light up while that mode is active, and pressing them again returns to Off. Changing chord, voicing or bass while keys are held **revoices in place** (shared notes keep sounding).
 
 LED colours: chords in yellow (triads), cyan (7ths) and pink (dim/aug), brighter while pressed; toggles in green (Strum/Arp) and purple (Bass Drop) when active; left-pad colours as described above. The colours in the image are approximate.
 
@@ -78,22 +97,48 @@ The v0.2 arrangement, now on top of the current engine:
 
 LED colours: keys light grey and white when pressed (black keys light up the same as white ones); Dim pink, Min blue, Maj yellow, Sus lime, Aug orange; extensions cyan; all brighter while held. Inv-/Inv+ light up if the inversion is not 0, Oct-/Oct+ light purple if the octave is not 0, and Strum is green when active.
 
-## Knobs
+### Harmonizer layout
 
-![Knob map](docs/img/knob-map.png)
+![Harmonizer layout](docs/img/layout-harmonizer.png)
 
-| Knob | Parameter | Values |
-|------|-----------|--------|
-| K1 | voicing | root, inv1, inv2, open, drop2, spread |
-| K2 | mode | off (block), strum, slop (random offsets 0-20 ms, +-12 velocity), arp (ascending), pattern (fixed 8-step rhythm: x.xx.xx.) |
-| K3 | rate | 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T (Arp/Pattern) |
-| K4 | ctx | Strum/Slop: 5-150 ms delay between notes; Arp/Pattern: gate 5-100% |
-| K5 | bass | off, unison (pressed root at its own pitch), -1 oct, -2 oct (extra voice) |
-| K6 | fx_type | reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77 |
-| K7 | fx_amount | 0-100% to CC 0-127, smoothed, max 30 CC/s; the previous type returns to 0 |
-| K8 | detune | 0-25 cents. **Parameter only, not implemented** (see limits) |
+Every pad plays a chord built from the scale degrees of `root` + `scale` (major, minor, dorian, mixolydian, harm minor). Column = degree, row = chord type (row 1 = bottom):
 
-Menu-only parameters: `octave` (-3..3), `root` (C..B), `scale` (major, minor, dorian, mixolydian, harm minor), `bpm` (40-240, used when there is no MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`, `layout` (escala, piano). `root` and `scale` only affect the Escala layout's left-pad LED colours.
+```
+row 4:  Isus4  IIsus4 IIIsus4 IVsus4 Vsus4 VIsus4 VIIsus4 I'sus4
+row 3:  Isus2  IIsus2 IIIsus2 IVsus2 Vsus2 VIsus2 VIIsus2 I'sus2
+row 2:  I7     II7    III7    IV7    V7    VI7    VII7    I'7
+row 1:  I      II     III     IV     V     VI     VII     I'
+```
+
+- **Triads (row 1) and sevenths (row 2)** stack thirds *inside the scale*, so the quality (major, minor, diminished, m7b5, maj7, 7, m7...) comes out right for each degree. In C major: I = C, ii = Dm, vii = Bdim; V7 = G7, vii7 = Bm7b5.
+- **sus2 / sus4 (rows 3-4)** use fixed intervals (1-2-5 / 1-4-5) on the note of that degree.
+- LEDs: tonic chords (I, I') blue, the other chords coloured by type, white while pressed.
+- `octave` shifts everything; voicing (K3), `inv_cycle`, bass, `bass_drop`, Perform modes (K4-K6) and FX apply as in the other layouts. Strum, Arp and Inv are not pads here: use K4 and the `inv_cycle` / `bass_drop` menu parameters.
+
+### Chordset layout
+
+![Chordset layout, pop bank](docs/img/layout-chordset-pop.png)
+
+![Chordset layout, jazz bank](docs/img/layout-chordset-jazz.png)
+
+12 curated chords per bank, chosen with the `chordset` parameter, laid out in 3 rows x 4 pads on the left half (rows 2-4); the right half repeats the same 12 one octave higher. Rows are grouped by function: **row 2 = stable** (base), **row 3 = movement** (passing / sub-dominant / dominant), **row 4 = colour** (extensions, for turnarounds and endings).
+
+Chords are built from scale degrees, so `root` transposes the whole bank and `scale` changes its character. Roman numerals below are for major; in minor the same degrees give i, iv, v...
+
+| Bank | Row 2 (stable) | Row 3 (movement) | Row 4 (colour) |
+|------|----------------|------------------|----------------|
+| `pop` | I, vi, IV, V | ii, iii, IVsus2, Vsus4 | I7, IV7, vi7, V7 |
+| `jazz` | I7, vi7, IV7, V7 | ii7, iii7, V9, vii7 | I9, IV9, ii9, vi9 |
+| `ambient` | Isus2, IVsus2, vi7, Isus4 | iisus2, Vsus2, iii7, IVsus4 | I9, IV9, vi9, Vsus4 |
+| `drama` | I, vi, IV, iii | vii, V, ii, IV7 | I7, vi7, V7, ii7 |
+
+(Row 4 "9" chords are five-note stacks: 1-3-5-7-9 inside the scale.)
+
+Row 1 holds buttons: `Inv-`, `Inv+`, `Oct-`, `Oct+` (left), `Strum`, `Arp`, `BassDrop` (right, last pad unused).
+
+### Hot changes
+
+Changing `root`, `scale`, `chordset`, voicing, `inv_cycle`, `octave`, bass or `bass_drop` while pads are held **revoices in place**: notes shared by the old and new chord keep sounding, only the changed ones get note-off / note-on. Switching `layout` or Perform mode releases and restarts everything cleanly. Stop (0xFC), CC123, CC120 and `panic` release every note.
 
 ## Screen
 
@@ -118,7 +163,7 @@ Then load ChordGen as MIDI FX 1 of a Movy track.
 ## Module API limits
 
 * The host does not expose scale/root or tempo to MIDI FX: scale and root are module parameters (and only colour LEDs).
-* Detune: a MIDI FX can only send channel pitch bend (which moves all notes) and has no per-voice channels, so K8 is stored but emits nothing.
+* Detune: a MIDI FX can only send channel pitch bend (which moves all notes) and has no per-voice channels, so `detune` is stored but emits nothing.
 * Stuck notes: every note-on is counted per (channel, note). Note-offs are sent on pad release, on mode/chord/voicing change, on MIDI stop (0xFC), CC123/CC120 and the `panic` parameter. `destroy_instance` has no output buffer, so when the module is unloaded the host must send all-notes-off.
 * At most 16 messages per call; the rest wait in a 1024-event queue.
 
@@ -128,4 +173,4 @@ Then load ChordGen as MIDI FX 1 of a Movy track.
     make arm                             # cross-compile for the Move
     python3 scripts/gen-module-json.py   # regenerates module.json
 
-Current version: 0.5.0 (the Escala layout's left side is now a chromatic piano keyboard; v0.4 added the `layout` parameter; v0.3 = Escala layout, v0.2 = Piano layout).
+Current version: 0.6.0 (v0.6 added the Harmonizer and Chordset layouts and the `chordset` parameter; the Escala layout's left side is now a chromatic piano keyboard; v0.4 added the `layout` parameter; v0.3 = Escala layout, v0.2 = Piano layout).

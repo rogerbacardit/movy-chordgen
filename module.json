@@ -2,8 +2,8 @@
   "id": "chordgen",
   "name": "ChordGen",
   "abbrev": "CG",
-  "version": "0.5.0",
-  "description": "ChordGen chord engine: two pad layouts (escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+  "version": "0.6.0",
+  "description": "ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
   "dsp": "dsp.so",
   "api_version": 1,
   "component_type": "midi_fx",
@@ -20,6 +20,43 @@
         "root": {
           "name": "ChordGen",
           "params": [
+            {
+              "key": "root",
+              "name": "Root",
+              "short_name": "ROOT",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "C",
+                "C#",
+                "D",
+                "D#",
+                "E",
+                "F",
+                "F#",
+                "G",
+                "G#",
+                "A",
+                "A#",
+                "B"
+              ],
+              "default": 0
+            },
+            {
+              "key": "scale",
+              "name": "Scale",
+              "short_name": "SCL",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "major",
+                "minor",
+                "dorian",
+                "mixolydian",
+                "harm minor"
+              ],
+              "default": 0
+            },
             {
               "key": "voicing",
               "name": "Voicing",
@@ -93,6 +130,16 @@
               "default": 0
             },
             {
+              "key": "fx_amount",
+              "name": "FX Amount",
+              "short_name": "AMT",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1
+            },
+            {
               "key": "fx_type",
               "name": "FX Type",
               "short_name": "FX",
@@ -106,16 +153,6 @@
                 "drive"
               ],
               "default": 0
-            },
-            {
-              "key": "fx_amount",
-              "name": "FX Amount",
-              "short_name": "AMT",
-              "type": "int",
-              "min": 0,
-              "max": 100,
-              "default": 0,
-              "step": 1
             },
             {
               "key": "detune",
@@ -136,43 +173,6 @@
               "max": 3,
               "default": 0,
               "step": 1
-            },
-            {
-              "key": "root",
-              "name": "Root",
-              "short_name": "ROOT",
-              "type": "enum",
-              "options_as_string": true,
-              "options": [
-                "C",
-                "C#",
-                "D",
-                "D#",
-                "E",
-                "F",
-                "F#",
-                "G",
-                "G#",
-                "A",
-                "A#",
-                "B"
-              ],
-              "default": 0
-            },
-            {
-              "key": "scale",
-              "name": "Scale",
-              "short_name": "SCL",
-              "type": "enum",
-              "options_as_string": true,
-              "options": [
-                "major",
-                "minor",
-                "dorian",
-                "mixolydian",
-                "harm minor"
-              ],
-              "default": 0
             },
             {
               "key": "bpm",
@@ -222,7 +222,23 @@
               "options_as_string": true,
               "options": [
                 "escala",
-                "piano"
+                "piano",
+                "harmonizer",
+                "chordset"
+              ],
+              "default": 0
+            },
+            {
+              "key": "chordset",
+              "name": "Chord Set",
+              "short_name": "SET",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "pop",
+                "jazz",
+                "ambient",
+                "drama"
               ],
               "default": 0
             },
@@ -356,173 +372,173 @@
             }
           ],
           "knobs": [
+            "root",
+            "scale",
             "voicing",
             "mode",
             "rate",
             "ctx",
             "bass",
-            "fx_type",
-            "fx_amount",
-            "detune"
+            "fx_amount"
           ]
         },
         "v01": {
-          "name": "C / C",
+          "name": "C / C / I / Inv-",
           "note": 36,
           "knobs": []
         },
         "v02": {
-          "name": "D / D",
+          "name": "D / D / II / Inv+",
           "note": 37,
           "knobs": []
         },
         "v03": {
-          "name": "E / E",
+          "name": "E / E / III / Oct-",
           "note": 38,
           "knobs": []
         },
         "v04": {
-          "name": "F / F",
+          "name": "F / F / IV / Oct+",
           "note": 39,
           "knobs": []
         },
         "v05": {
-          "name": "C# / C#",
+          "name": "C# / C# / I7 / Set A1",
           "note": 40,
           "knobs": []
         },
         "v06": {
-          "name": "D# / D#",
+          "name": "D# / D# / II7 / Set A2",
           "note": 41,
           "knobs": []
         },
         "v07": {
-          "name": "- / --",
+          "name": "- / -- / III7 / Set A3",
           "note": 42,
           "knobs": []
         },
         "v08": {
-          "name": "F# / F#",
+          "name": "F# / F# / IV7 / Set A4",
           "note": 43,
           "knobs": []
         },
         "v09": {
-          "name": "G / 6",
+          "name": "G / 6 / Isus2 / Set B1",
           "note": 44,
           "knobs": []
         },
         "v10": {
-          "name": "A / m7",
+          "name": "A / m7 / IIsus2 / Set B2",
           "note": 45,
           "knobs": []
         },
         "v11": {
-          "name": "B / M7",
+          "name": "B / M7 / IIIsus2 / Set B3",
           "note": 46,
           "knobs": []
         },
         "v12": {
-          "name": "C' / 9",
+          "name": "C' / 9 / IVsus2 / Set B4",
           "note": 47,
           "knobs": []
         },
         "v13": {
-          "name": "G# / Dim",
+          "name": "G# / Dim / Isus4 / Set C1",
           "note": 48,
           "knobs": []
         },
         "v14": {
-          "name": "A# / Min",
+          "name": "A# / Min / IIsus4 / Set C2",
           "note": 49,
           "knobs": []
         },
         "v15": {
-          "name": "- / Maj",
+          "name": "- / Maj / IIIsus4 / Set C3",
           "note": 50,
           "knobs": []
         },
         "v16": {
-          "name": "- / Sus",
+          "name": "- / Sus / IVsus4 / Set C4",
           "note": 51,
           "knobs": []
         },
         "v17": {
-          "name": "Inv / G",
+          "name": "Inv / G / V / Strum",
           "note": 52,
           "knobs": []
         },
         "v18": {
-          "name": "Strum / A",
+          "name": "Strum / A / VI / Arp",
           "note": 53,
           "knobs": []
         },
         "v19": {
-          "name": "Arp / B",
+          "name": "Arp / B / VII / BassDrop",
           "note": 54,
           "knobs": []
         },
         "v20": {
-          "name": "BassDrop / C'",
+          "name": "BassDrop / C' / I' / --",
           "note": 55,
           "knobs": []
         },
         "v21": {
-          "name": "Dim / G#",
+          "name": "Dim / G# / V7 / Set A1'",
           "note": 56,
           "knobs": []
         },
         "v22": {
-          "name": "m7b5 / A#",
+          "name": "m7b5 / A# / VI7 / Set A2'",
           "note": 57,
           "knobs": []
         },
         "v23": {
-          "name": "Aug / --",
+          "name": "Aug / -- / VII7 / Set A3'",
           "note": 58,
           "knobs": []
         },
         "v24": {
-          "name": "Dim7 / --",
+          "name": "Dim7 / -- / I'7 / Set A4'",
           "note": 59,
           "knobs": []
         },
         "v25": {
-          "name": "7 / Aug",
+          "name": "7 / Aug / Vsus2 / Set B1'",
           "note": 60,
           "knobs": []
         },
         "v26": {
-          "name": "Maj7 / add11",
+          "name": "Maj7 / add11 / VIsus2 / Set B2'",
           "note": 61,
           "knobs": []
         },
         "v27": {
-          "name": "m7 / 13",
+          "name": "m7 / 13 / VIIsus2 / Set B3'",
           "note": 62,
           "knobs": []
         },
         "v28": {
-          "name": "mMaj7 / Strum",
+          "name": "mMaj7 / Strum / I'sus2 / Set B4'",
           "note": 63,
           "knobs": []
         },
         "v29": {
-          "name": "Maj / Inv-",
+          "name": "Maj / Inv- / Vsus4 / Set C1'",
           "note": 64,
           "knobs": []
         },
         "v30": {
-          "name": "Min / Inv+",
+          "name": "Min / Inv+ / VIsus4 / Set C2'",
           "note": 65,
           "knobs": []
         },
         "v31": {
-          "name": "Sus2 / Oct-",
+          "name": "Sus2 / Oct- / VIIsus4 / Set C3'",
           "note": 66,
           "knobs": []
         },
         "v32": {
-          "name": "Sus4 / Oct+",
+          "name": "Sus4 / Oct+ / I'sus4 / Set C4'",
           "note": 67,
           "knobs": []
         }
