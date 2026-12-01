@@ -59,7 +59,8 @@ def dchord(deg,kind):
     return [(r+i)%12 for i in iv],nm
 def dlabel(deg,kind,up=False):
     ns,nm=dchord(deg,kind); return nm," ".join(NOTES12[x] for x in ns[:4])+("+" if len(ns)>4 else "")
-KC={KT:dim((255,214,64)),KS:dim((70,215,230)),KU:dim((255,120,180)),KV:dim((170,225,70)),KN:dim((190,150,255))}
+# hues = the real Move LED palette indices the module sends (77,92,115,99,72), brightened x2..x8 so they read on a screen; the real LEDs are darker
+KC={KT:dim((200,176,46)),KS:dim((64,200,128)),KU:dim((204,34,168)),KV:dim((20,40,204)),KN:dim((196,56,0))}
 HARM={}
 for r in range(1,5):
     for col in range(8):
