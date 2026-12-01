@@ -2,7 +2,7 @@
   "id": "chordgen",
   "name": "ChordGen",
   "abbrev": "CG",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
   "dsp": "dsp.so",
   "api_version": 1,
@@ -20,6 +20,20 @@
         "root": {
           "name": "ChordGen",
           "params": [
+            {
+              "key": "layout",
+              "name": "Profile",
+              "short_name": "PRF",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "escala",
+                "piano",
+                "harmonizer",
+                "chordset"
+              ],
+              "default": 0
+            },
             {
               "key": "root",
               "name": "Root",
@@ -74,21 +88,6 @@
               "default": 0
             },
             {
-              "key": "mode",
-              "name": "Perform",
-              "short_name": "PRF",
-              "type": "enum",
-              "options_as_string": true,
-              "options": [
-                "off",
-                "strum",
-                "slop",
-                "arp",
-                "pattern"
-              ],
-              "default": 0
-            },
-            {
               "key": "rate",
               "name": "Rate",
               "short_name": "RATE",
@@ -138,6 +137,21 @@
               "max": 100,
               "default": 0,
               "step": 1
+            },
+            {
+              "key": "mode",
+              "name": "Perform",
+              "short_name": "PERF",
+              "type": "enum",
+              "options_as_string": true,
+              "options": [
+                "off",
+                "strum",
+                "slop",
+                "arp",
+                "pattern"
+              ],
+              "default": 0
             },
             {
               "key": "fx_type",
@@ -213,20 +227,6 @@
               "max": 2,
               "default": 0,
               "step": 1
-            },
-            {
-              "key": "layout",
-              "name": "Layout",
-              "short_name": "LAY",
-              "type": "enum",
-              "options_as_string": true,
-              "options": [
-                "escala",
-                "piano",
-                "harmonizer",
-                "chordset"
-              ],
-              "default": 0
             },
             {
               "key": "chordset",
@@ -372,10 +372,10 @@
             }
           ],
           "knobs": [
+            "layout",
             "root",
             "scale",
             "voicing",
-            "mode",
             "rate",
             "ctx",
             "bass",

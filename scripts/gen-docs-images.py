@@ -176,7 +176,7 @@ sw(ox+560,ly+34,tuple(int(v*.8) for v in CH[1]),"7ths (7 Maj7 m7 mMaj7)")
 sw(ox+560,ly+68,tuple(int(v*.8) for v in CH[2]),"Dim / Aug (Dim m7b5 Aug Dim7)")
 sw(ox+1130,ly,(205,185,45),"INV: cycle inversion 0-3")
 sw(ox+1130,ly+34,(70,76,86),"STRUM / ARP / BASS DROP toggles")
-sw(ox+1130,ly+68,ACC,"Knobs K1-K8: parameters (see knob map)")
+sw(ox+1130,ly+68,ACC,"Knobs K1-K8: parameters (see knob map); K1 = PRF (layout)")
 sw(ox,ly+68,GREY,"Grey: not read by ChordGen (buttons, wheel, steps)",(80,80,84))
 c.t((ox,ly+110),"Chord pads: hold = momentary, last pressed wins. Root/scale only colour the left LEDs; they never change pitch. Dark pads = unused. Small number = pad MIDI note.",F(A,15),DIM,"lm")
 c.save(OUT+"layout-escala.png")
@@ -235,7 +235,7 @@ p=lambda x,y:P(x,y,ox,oy)
 x0,y0=p(208,139); x1,y1=p(960,215)
 c.rr([x0,y0,x1,y1+240],14,fill=BODY,outline=(70,70,75),width=2)
 a=p(225,160); b=p(302,200); c.rr([a[0],a[1],b[0],b[1]],4,fill=(6,6,8),outline=(90,90,95),width=2); c.t(((a[0]+b[0])/2,(a[1]+b[1])/2),"OLED",F(A,13),(120,120,125))
-INFO=[("Root","C C# D D#\nE F F# G\nG# A A# B"),("Scale","major minor\ndorian\nmixolydian\nharm minor"),("Voicing","root inv1 inv2\nopen drop2\nspread"),("Perform","off strum slop\narp pattern"),("Rate","1/4 1/8 1/8T\n1/16 1/16T\n1/32 1/32T"),
+INFO=[("PRF (layout)","escala piano\nharmonizer\nchordset"),("Root","C C# D D#\nE F F# G\nG# A A# B"),("Scale","major minor\ndorian\nmixolydian\nharm minor"),("Voicing","root inv1 inv2\nopen drop2\nspread"),("Rate","1/4 1/8 1/8T\n1/16 1/16T\n1/32 1/32T"),
 ("Time / Gate","strum, slop:\n5-150 ms\narp, pattern:\n5-100%"),("Bass","off unison\n-1 oct -2 oct"),("FX amount","0-100% to\nCC 0-127\nsmoothed\n30 CC/s max")]
 for i,x in enumerate(EX):
     cx,cy=p(x,168); R=14*K
@@ -247,11 +247,11 @@ for i,x in enumerate(EX):
     for j,l in enumerate(INFO[i][1].split("\n")): c.t((cx,cy+R+104+j*22),l,F(A,15),DIM if un else FG)
 cx,cy=p(929,177); R=16*K; c.el([cx-R,cy-R,cx+R,cy+R],fill=GREY,outline=(80,80,84),width=2)
 c.t((cx,cy+R+26),"Volume",F(A,15),GTXT); c.t((cx,cy+R+48),"(not used)",F(A,13),GTXT)
-c.t((ox,H-70),"Menu-only params: fx_type (reverb, chorus, delay, phaser, drive), octave (-3..3), bpm (40-240, used without MIDI clock), inv_cycle, vel_tilt, bass_drop, detune (not implemented), layout, chordset.",F(A,16),DIM,"lm")
-c.t((ox,H-40),"K1 Root and K2 Scale drive the chords in the Harmonizer and Chordset layouts (and the LED colours in Escala).",F(A,16),DIM,"lm")
+c.t((ox,H-70),"Page 2: PERF (Perform: off, strum, slop, arp, pattern), fx_type, detune (not implemented), octave (-3..3), bpm (40-240), inv_cycle, vel_tilt, bass_drop. Page 3: chordset.",F(A,16),DIM,"lm")
+c.t((ox,H-40),"K2 Root and K3 Scale drive the chords in the Harmonizer and Chordset layouts (and the LED colours in Escala).",F(A,16),DIM,"lm")
 c.save(OUT+"knob-map.png")
 # ---------- image 3: status on the OLED
-sc=[("Cm7 /1","key pressed"),("Voicing: drop2","K3 turned"),("Perform: arp","K4 / ARP pad"),("Gate: 60%","K6 in arp/pattern"),("Scale: dorian","K2 turned"),("FX amt: 35%","K8 turned")]
+sc=[("Cm7 /1","key pressed"),("Voicing: drop2","K4 turned"),("Perform: arp","PERF (page 2) / ARP pad"),("Gate: 60%","K6 in arp/pattern"),("Scale: dorian","K3 turned"),("FX amt: 35%","K8 turned")]
 def oled(txt):
     im=Image.new("1",(128,64),0); d=ImageDraw.Draw(im); d.fontmode="1"
     f=ImageFont.truetype(M,13); d.text((64,32),txt,font=f,fill=1,anchor="mm"); return im

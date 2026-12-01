@@ -38,19 +38,19 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <figure><img src="img/knob-map.png" alt="Los ocho encoders del Move con las funciones K1 a K8" width="1860" height="640"></figure>
 <div class="table"><table>
 <tr><th>Knob</th><th>Parámetro</th><th>Valores</th></tr>
-<tr><td>K1</td><td>root</td><td>C, C#, D ... B. Manda sobre los acordes en Harmonizer y Chordset (transpone todo; los acordes pulsados se rehacen sin cortarse); en Escala solo colorea los LEDs de la izquierda</td></tr>
-<tr><td>K2</td><td>scale</td><td>major, minor, dorian, mixolydian, harm minor. Mismo efecto que root</td></tr>
-<tr><td>K3</td><td>voicing</td><td>root, inv1, inv2, open, drop2, spread</td></tr>
-<tr><td>K4</td><td>mode</td><td>off (bloque), strum, slop (offsets aleatorios 0-20 ms, +-12 de velocity), arp (ascendente), pattern (ritmo fijo de 8 pasos: x.xx.xx.)</td></tr>
+<tr><td>K1</td><td>layout (<b>PRF</b>)</td><td>escala, piano, harmonizer, chordset: qu&eacute; hace cada pad. Es el primer mando para tenerlo a mano</td></tr>
+<tr><td>K2</td><td>root</td><td>C, C#, D ... B. Manda sobre los acordes en Harmonizer y Chordset (transpone todo; los acordes pulsados se rehacen sin cortarse); en Escala solo colorea los LEDs de la izquierda</td></tr>
+<tr><td>K3</td><td>scale</td><td>major, minor, dorian, mixolydian, harm minor. Mismo efecto que root</td></tr>
+<tr><td>K4</td><td>voicing</td><td>root, inv1, inv2, open, drop2, spread</td></tr>
 <tr><td>K5</td><td>rate</td><td>1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T</td></tr>
 <tr><td>K6</td><td>ctx</td><td>Strum/Slop: retardo 5-150 ms; Arp/Pattern: gate 5-100%</td></tr>
 <tr><td>K7</td><td>bass</td><td>off, unison, -1 oct, -2 oct (voz extra)</td></tr>
-<tr><td>K8</td><td>fx_amount</td><td>0-100% a CC 0-127, suavizado, máx. 30 CC/s. El tipo de efecto es el parámetro de menú <code>fx_type</code> (reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77)</td></tr>
+<tr><td>K8</td><td>fx_amount</td><td>0-100% a CC 0-127, suavizado, m&aacute;x. 30 CC/s. El tipo de efecto es el par&aacute;metro <code>fx_type</code> de la p&aacute;gina 2</td></tr>
 </table></div>
 <p>Solo en el menú: <code>layout</code> (escala, piano, harmonizer, chordset), <code>chordset</code> (pop, jazz, ambient, drama), <code>fx_type</code>, <code>octave</code> (-3..3), <code>bpm</code> (40-240, sin MIDI clock), <code>inv_cycle</code>, <code>vel_tilt</code>, <code>bass_drop</code>, <code>detune</code> (guardado, no implementado). En Piano, <code>root</code>/<code>scale</code> se ignoran.</p>
 
 <h2>Pads</h2>
-<p>4 filas x 8 columnas (fila 1 = abajo), notas MIDI 36 a 67. El parámetro de menú <code>layout</code> elige qué hace cada pad. K1-K8 son iguales en todos los layouts.</p>
+<p>4 filas x 8 columnas (fila 1 = abajo), notas MIDI 36 a 67. El parámetro <code>layout</code> (<b>PRF</b>, mando K1) elige qué hace cada pad. El resto de mandos son iguales en todos los layouts.</p>
 <div class="table"><table>
 <tr><th><code>layout</code></th><th>Distribución</th><th>Historia</th></tr>
 <tr><td><code>escala</code> (por defecto)</td><td>teclado cromático + 12 pads de acorde</td><td>teclado de la v0.5, pads de acorde de la v0.3</td></tr>
@@ -80,7 +80,7 @@ code,pre{background:var(--card);border-radius:6px;font-size:.9em}code{padding:.1
 <tr><td>2</td><td>Dim 0,3,6</td><td>m7b5 0,3,6,10</td><td>Aug 0,4,8</td><td>Dim7 0,3,6,9</td></tr>
 <tr><td>1 (abajo)</td><td>Inversión (0-3)</td><td>Strum on/off</td><td>Arp on/off</td><td>Bass Drop (off / -1 / -2 oct)</td></tr>
 </table></div>
-<p>Strum y Arp fijan el modo Perform (K4): se iluminan cuando están activos y al pulsarlos otra vez vuelve a Off. Cambiar acorde, voicing o bajo con teclas mantenidas revoicea en el sitio, y las notas compartidas siguen sonando.</p>
+<p>Strum y Arp fijan el modo Perform (PERF, página 2): se iluminan cuando están activos y al pulsarlos otra vez vuelve a Off. Cambiar acorde, voicing o bajo con teclas mantenidas revoicea en el sitio, y las notas compartidas siguen sonando.</p>
 
 <h3>Layout Piano</h3>
 <figure><img src="img/layout-piano.png" alt="Vista cenital del Ableton Move con el layout Piano de ChordGen: teclado de piano abajo y botones de calidad y extensión arriba" width="1860" height="1130">
@@ -112,7 +112,7 @@ fila 1:  I      II     III     IV     V     VI     VII     I'</pre>
 <li><strong>Tríadas (fila 1) y séptimas (fila 2)</strong> apilan terceras <em>dentro de la escala</em>, así que la calidad (mayor, menor, disminuido, m7b5, maj7, 7, m7...) sale sola en cada grado. En Do mayor: I = C, ii = Dm, vii = Bdim; V7 = G7, vii7 = Bm7b5.</li>
 <li><strong>sus2 / sus4 (filas 3-4)</strong> usan intervalos fijos (1-2-5 / 1-4-5) desde la nota de ese grado.</li>
 <li>LEDs: acordes de tónica (I, I') en azul, el resto coloreado por tipo, blanco al pulsar.</li>
-<li><code>octave</code> desplaza todo; voicing (K3), <code>inv_cycle</code>, bajo, <code>bass_drop</code>, modos Perform (K4-K6) y FX funcionan igual que en los otros layouts. Strum, Arp e Inv no son pads aquí: usa K4 y los parámetros de menú <code>inv_cycle</code> / <code>bass_drop</code>.</li>
+<li><code>octave</code> desplaza todo; voicing (K4), <code>inv_cycle</code>, bajo, <code>bass_drop</code>, Perform (PERF, página 2; K5-K6) y FX funcionan igual que en los otros layouts. Strum, Arp e Inv no son pads aquí: usa K4 y los parámetros de menú <code>inv_cycle</code> / <code>bass_drop</code>.</li>
 </ul>
 
 <h3>Layout Chordset</h3>

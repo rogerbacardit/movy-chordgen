@@ -25,17 +25,21 @@ slab = {note_of(r, c): "Set %s%d%s" % ("ABC"[r-2], c % 4 + 1, "'" if c >= 4 else
 for c, n in enumerate(["Inv-","Inv+","Oct-","Oct+","Strum","Arp","BassDrop"]): slab[note_of(1, c)] = n
 def E(key, name, short, opts, d=0): return dict(key=key,name=name,short_name=short,type="enum",options_as_string=True,options=opts,default=d)
 def P(key, name, short, mn, mx, d, step=1): return dict(key=key,name=name,short_name=short,type="int",min=mn,max=mx,default=d,step=step)
+# Page 1 (the 8 knobs): PRF (the layout / profile) first, so it is the first thing to reach.
+# Perform (the old PRF) moved to the head of page 2 and is called PERF so the two never share a label.
 knob_params = [
+  E("layout","Profile","PRF",["escala","piano","harmonizer","chordset"]),
   E("root","Root","ROOT",["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]),
   E("scale","Scale","SCL",["major","minor","dorian","mixolydian","harm minor"]),
   E("voicing","Voicing","VOI",["root","inv1","inv2","open","drop2","spread"]),
-  E("mode","Perform","PRF",["off","strum","slop","arp","pattern"]),
   E("rate","Rate","RATE",["1/4","1/8","1/8T","1/16","1/16T","1/32","1/32T"],3),
   P("ctx","Strum ms / Gate %","T/G",0,100,40),
   E("bass","Bass","BASS",["off","unison","-1 oct","-2 oct"]),
   P("fx_amount","FX Amount","AMT",0,100,0),
 ]
+# Page 2 onwards, in this order.
 menu_params = [
+  E("mode","Perform","PERF",["off","strum","slop","arp","pattern"]),
   E("fx_type","FX Type","FX",["reverb","chorus","delay","phaser","drive"]),
   P("detune","Detune (no-op)","DET",0,25,0),
   P("octave","Octave","OCT",-3,3,0),
@@ -43,7 +47,6 @@ menu_params = [
   P("inv_cycle","Inv Cycle","INV",0,3,0),
   P("vel_tilt","Velocity Tilt","TILT",-50,50,0,5),
   P("bass_drop","Bass Drop","BD",0,2,0),
-  E("layout","Layout","LAY",["escala","piano","harmonizer","chordset"]),
   E("chordset","Chord Set","SET",["pop","jazz","ambient","drama"]),
 ]
 params = knob_params + menu_params
@@ -51,7 +54,7 @@ knobs = [p["key"] for p in knob_params]
 levels = {"root": {"name":"ChordGen","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
     levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--") + " / " + hlab.get(36+i, "--") + " / " + slab.get(36+i, "--"), "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.6.0",
+m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.6.1",
      "description":"ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,

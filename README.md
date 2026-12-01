@@ -22,16 +22,18 @@ The module id, the folder and the `dsp.so` are still `chordgen`, so existing ins
 
 | Knob | Parameter | Values |
 |------|-----------|--------|
-| K1 | root | C, C#, D ... B. Drives the chords in Harmonizer and Chordset (transposes everything, held chords revoice in place); colours the left-pad LEDs in Escala |
-| K2 | scale | major, minor, dorian, mixolydian, harm minor. Same effect as root |
-| K3 | voicing | root, inv1, inv2, open, drop2, spread |
-| K4 | mode | off (block), strum, slop (random offsets 0-20 ms, +-12 velocity), arp (ascending), pattern (fixed 8-step rhythm: x.xx.xx.) |
+| K1 | layout (**PRF**) | escala, piano, harmonizer, chordset: what each pad does. First knob so the layout is the first thing you reach |
+| K2 | root | C, C#, D ... B. Drives the chords in Harmonizer and Chordset (transposes everything, held chords revoice in place); colours the left-pad LEDs in Escala |
+| K3 | scale | major, minor, dorian, mixolydian, harm minor. Same effect as root |
+| K4 | voicing | root, inv1, inv2, open, drop2, spread |
 | K5 | rate | 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T (Arp/Pattern) |
 | K6 | ctx | Strum/Slop: 5-150 ms delay between notes; Arp/Pattern: gate 5-100% |
 | K7 | bass | off, unison (pressed root at its own pitch), -1 oct, -2 oct (extra voice) |
-| K8 | fx_amount | 0-100% to CC 0-127, smoothed, max 30 CC/s; the effect type is the menu parameter `fx_type` (reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77); the previous type returns to 0 |
+| K8 | fx_amount | 0-100% to CC 0-127, smoothed, max 30 CC/s; the effect type is the page-2 parameter `fx_type` (reverb CC91, chorus CC93, delay CC94, phaser CC95, drive CC77); the previous type returns to 0 |
 
-Menu-only parameters: `layout` (escala, piano, harmonizer, chordset), `chordset` (pop, jazz, ambient, drama), `fx_type`, `octave` (-3..3), `bpm` (40-240, used when there is no MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`, `detune` (stored, not implemented). In Piano, `root`/`scale` are ignored.
+**Page 2** starts with **PERF** (the Perform `mode`, which used to be K4 and was called PRF): off (block), strum, slop (random offsets 0-20 ms, +-12 velocity), arp (ascending), pattern (fixed 8-step rhythm: x.xx.xx.). The `key` names are unchanged, so saved sets keep working.
+
+Other page-2+ parameters: `mode` (PERF), `chordset` (pop, jazz, ambient, drama), `fx_type`, `octave` (-3..3), `bpm` (40-240, used when there is no MIDI clock), `inv_cycle`, `vel_tilt`, `bass_drop`, `detune` (stored, not implemented). In Piano, `root`/`scale` are ignored.
 
 ## Pads
 
@@ -39,7 +41,7 @@ Menu-only parameters: `layout` (escala, piano, harmonizer, chordset), `chordset`
 
 ### Layouts: the `layout` parameter
 
-The `layout` menu parameter chooses what each pad does. K1-K8 are the same in every layout.
+The `layout` parameter (**PRF**, knob K1) chooses what each pad does. The other knobs are the same in every layout.
 
 | `layout` | Arrangement | History |
 |----------|-------------|---------|
@@ -48,7 +50,7 @@ The `layout` menu parameter chooses what each pad does. K1-K8 are the same in ev
 | `harmonizer` | every pad is a diatonic chord of `root`/`scale` (degrees I-VII + I' x triad/7th/sus2/sus4) | v0.6 |
 | `chordset` | bank of 12 chords (`chordset` param: pop, jazz, ambient, drama), repeated an octave higher on the right | v0.6 |
 
-All layouts use the same engine: voicing (K3), Perform modes (K4-K6), bass (K7), Bass Drop, `vel_tilt` and FX work the same. Switching layout releases every sounding note, forgets held buttons, and the pad LEDs switch to the new layout's colours.
+All layouts use the same engine: voicing (K4), Perform (PERF, page 2) with rate (K5) and ctx (K6), bass (K7), Bass Drop, `vel_tilt` and FX work the same. Switching layout releases every sounding note, forgets held buttons, and the pad LEDs switch to the new layout's colours.
 
 ### Escala layout
 
@@ -72,7 +74,7 @@ With no chord pad held it plays single notes; with a chord pad held, the pressed
 | 2 | Dim 0,3,6 | m7b5 0,3,6,10 | Aug 0,4,8 | Dim7 0,3,6,9 |
 | 1 (bottom) | Inversion (cycles 0-3) | Strum on/off | Arp on/off | Bass Drop (off / -1 / -2 oct) |
 
-The Strum and Arp pads set the Perform mode (K4): they light up while that mode is active, and pressing them again returns to Off. Changing chord, voicing or bass while keys are held **revoices in place** (shared notes keep sounding).
+The Strum and Arp pads set the Perform mode (PERF, page 2): they light up while that mode is active, and pressing them again returns to Off. Changing chord, voicing or bass while keys are held **revoices in place** (shared notes keep sounding).
 
 LED colours: chords in yellow (triads), cyan (7ths) and pink (dim/aug), brighter while pressed; toggles in green (Strum/Arp) and purple (Bass Drop) when active; left-pad colours as described above. The colours in the image are approximate.
 
@@ -113,7 +115,7 @@ row 1:  I      II     III     IV     V     VI     VII     I'
 - **Triads (row 1) and sevenths (row 2)** stack thirds *inside the scale*, so the quality (major, minor, diminished, m7b5, maj7, 7, m7...) comes out right for each degree. In C major: I = C, ii = Dm, vii = Bdim; V7 = G7, vii7 = Bm7b5.
 - **sus2 / sus4 (rows 3-4)** use fixed intervals (1-2-5 / 1-4-5) on the note of that degree.
 - LEDs: tonic chords (I, I') blue, the other chords coloured by type, white while pressed.
-- `octave` shifts everything; voicing (K3), `inv_cycle`, bass, `bass_drop`, Perform modes (K4-K6) and FX apply as in the other layouts. Strum, Arp and Inv are not pads here: use K4 and the `inv_cycle` / `bass_drop` menu parameters.
+- `octave` shifts everything; voicing (K4), `inv_cycle`, bass, `bass_drop`, Perform (PERF, page 2 / K5-K6) and FX apply as in the other layouts. Strum, Arp and Inv are not pads here: use PERF (page 2) and the `inv_cycle` / `bass_drop` menu parameters.
 
 ### Chordset layout
 
@@ -173,4 +175,4 @@ Then load ChordGen as MIDI FX 1 of a Movy track.
     make arm                             # cross-compile for the Move
     python3 scripts/gen-module-json.py   # regenerates module.json
 
-Current version: 0.6.0 (v0.6 added the Harmonizer and Chordset layouts and the `chordset` parameter; the Escala layout's left side is now a chromatic piano keyboard; v0.4 added the `layout` parameter; v0.3 = Escala layout, v0.2 = Piano layout).
+Current version: 0.6.1 (v0.6.1 moved the layout to K1 as PRF and Perform to page 2 as PERF; v0.6 added the Harmonizer and Chordset layouts and the `chordset` parameter; the Escala layout's left side is now a chromatic piano keyboard; v0.4 added the `layout` parameter; v0.3 = Escala layout, v0.2 = Piano layout).
