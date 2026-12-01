@@ -26,7 +26,7 @@ def note(r,c): return 36+(r-1)*4+(c%4)+16*(c//4)
 def dim(c): return tuple(int(v*.8) for v in c)
 KEYF=(172,176,186); BLK=(10,10,10); WTXT=(235,237,242); OFFP=(44,44,48)
 QC={"Dim":dim((255,120,180)),"Min":dim((80,120,255)),"Maj":dim((255,214,64)),"Sus":dim((170,225,70)),"Aug":dim((255,150,40))}
-EXTC=dim((70,215,230)); INVC=(205,185,45); TOG=(70,76,86)
+EXTC=dim((70,215,230)); INVC=(205,150,160); TOG=(70,76,86)
 PIANO={}
 for (r,c),(nm,iv) in {(4,0):("Dim","0 3 6"),(4,1):("Min","0 3 7"),(4,2):("Maj","0 4 7"),(4,3):("Sus","0 5 7"),(3,4):("Aug","0 4 8")}.items():
     PIANO[(r,c)]=(QC[nm],nm,iv,BLK)
@@ -59,8 +59,8 @@ def dchord(deg,kind):
     return [(r+i)%12 for i in iv],nm
 def dlabel(deg,kind,up=False):
     ns,nm=dchord(deg,kind); return nm," ".join(NOTES12[x] for x in ns[:4])+("+" if len(ns)>4 else "")
-# hues = the real Move LED palette indices the module sends (77,92,115,99,72), brightened x2..x8 so they read on a screen; the real LEDs are darker
-KC={KT:dim((200,176,46)),KS:dim((64,200,128)),KU:dim((204,34,168)),KV:dim((20,40,204)),KN:dim((196,56,0))}
+# colours as photographed on a real Move (chordset): triad cream, 7th cyan, sus2 magenta, sus4 blue, nine orange, tonic bright blue
+KC={KT:(236,214,150),KS:(40,200,215),KU:(225,60,225),KV:(40,95,240),KN:(220,100,20)}
 HARM={}
 for r in range(1,5):
     for col in range(8):
@@ -74,7 +74,7 @@ def setdict(rows):
     for ri,row in enumerate(rows):                       # ri 0 = stable (row 2) .. 2 = colour (row 4)
         for ci,(deg,kind) in enumerate(row):
             nm,sub=dlabel(deg,kind)
-            f=[KC[KT],KC[KS],KC[KU]][ri]
+            f=(65,105,225) if (deg%7==0 and kind<=KS) else KC[kind]
             for half in (0,1): D[(2+ri,ci+4*half)]=(f,nm,("" if half==0 else "+8va ")+ROMAN[deg]+["","7","sus2","sus4","9"][kind],BLK)
     for c_,(nm,sb) in enumerate([("Inv-","inv -1"),("Inv+","inv +1"),("Oct-","oct -1"),("Oct+","oct +1"),("STRUM","on/off"),("ARP","on/off"),("BASS\nDROP","off,-1,-2")]):
         D[(1,c_)]=(INVC if c_<2 else TOG,nm,sb,BLK if c_<2 else WTXT)
@@ -218,9 +218,12 @@ for name,lay,desc in (("pop","chordset","bank pop"),("jazz","chordset-jazz","ban
     c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"chordset\", %s (v0.6)"%desc,F(AB,30))
     c.t((W/2,68),"Shown for root C, scale major. 12 chords on the left (rows 2-4), repeated one octave higher on the right.",F(A,17),DIM)
     move(c,ox,oy,layout=lay)
-    sw(ox,ly,KC[KT],"Row 2: stable chords (base)")
-    sw(ox,ly+34,KC[KS],"Row 3: movement (passing, sub-dominant, dominant)")
-    sw(ox,ly+68,KC[KU],"Row 4: colour (extensions, turnarounds, endings)")
+    sw(ox,ly,(65,105,225),"Tonic chords (I)")
+    sw(ox,ly+34,KC[KT],"Triads")
+    sw(ox,ly+68,KC[KS],"7th chords")
+    sw(ox+350,ly,KC[KU],"sus2")
+    sw(ox+350,ly+34,KC[KV],"sus4")
+    sw(ox+350,ly+68,KC[KN],"9th (jazz bank)")
     sw(ox+700,ly,INVC,"Inv- / Inv+ (row 1, left)")
     sw(ox+700,ly+34,TOG,"Oct- / Oct+ / STRUM / ARP / BASS DROP")
     c.t((ox,ly+110),"Banks: pop, jazz, ambient, drama (param chordset). root transposes the bank, scale changes its character. Small number = pad MIDI note.",F(A,15),DIM,"lm")

@@ -114,7 +114,7 @@ row 1:  I      II     III     IV     V     VI     VII     I'
 
 - **Triads (row 1) and sevenths (row 2)** stack thirds *inside the scale*, so the quality (major, minor, diminished, m7b5, maj7, 7, m7...) comes out right for each degree. In C major: I = C, ii = Dm, vii = Bdim; V7 = G7, vii7 = Bm7b5.
 - **sus2 / sus4 (rows 3-4)** use fixed intervals (1-2-5 / 1-4-5) on the note of that degree.
-- LEDs: tonic chords (I, I') bright blue; the rest by type: triad olive-yellow, 7th dark green, sus2 magenta, sus4 deep blue; white while pressed. The real LEDs are dim (7ths and 9ths especially); the images show the same hues, brightened.
+- LEDs: tonic chords (I, I') bright blue; the rest coloured by chord type, not by row: triad cream, 7th cyan, sus2 magenta, sus4 blue; white while pressed. Colours checked against a photo of a real Move.
 - `octave` shifts everything; voicing (K4), `inv_cycle`, bass, `bass_drop`, Perform (PERF, page 2 / K5-K6) and FX apply as in the other layouts. Strum, Arp and Inv are not pads here: use PERF (page 2) and the `inv_cycle` / `bass_drop` menu parameters.
 
 ### Chordset layout
