@@ -97,7 +97,7 @@ The v0.2 arrangement, now on top of the current engine:
 * **Inv- / Inv+** decrease or increase `inv_cycle` (0-3); **Oct- / Oct+** decrease or increase `octave` (-3..3). **Strum** turns strum mode on or off, like the Strum pad in the Escala layout.
 * Changing quality, extension, inversion or octave while keys are held revoices in place.
 
-LED colours: keys light grey and white when pressed (black keys light up the same as white ones); Dim pink, Min blue, Maj yellow, Sus lime, Aug orange; extensions cyan; all brighter while held. Inv-/Inv+ light up if the inversion is not 0, Oct-/Oct+ light purple if the octave is not 0, and Strum is green when active.
+LED colours: keys light grey and white when pressed (black keys light up the same as white ones); Dim pink, Min blue, Maj yellow, Sus lime, Aug orange; extensions cyan; all brighter while held. Inv- lights only when the inversion is above 0 and Inv+ only below 3 (lit = that direction does something); Oct- lights purple when the octave is below 0 and Oct+ when it is above 0, and Strum is green when active.
 
 ### Harmonizer layout
 

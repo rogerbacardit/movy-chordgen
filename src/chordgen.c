@@ -800,8 +800,12 @@ static int pad_color(const inst_t *I, int pad) {
         return I->q_held[d.arg] ? br[d.arg] : di[d.arg];
     }
     case R_EXT:   return I->e_held[d.arg] ? L_CYAN : 92;
-    case R_INVM: case R_INVP: return I->inv_cycle ? L_BRIGHT_YELLOW : 74;
-    case R_OCTM: case R_OCTP: return I->octave ? L_PURPLE : L_DARK_GREY;
+    /* lit = that direction does something now (Inv- only above 0, Inv+ only below 3) */
+    case R_INVM: return I->inv_cycle > 0 ? L_BRIGHT_YELLOW : 74;
+    case R_INVP: return I->inv_cycle < 3 ? L_BRIGHT_YELLOW : 74;
+    /* purple = the octave shift is currently in that direction */
+    case R_OCTM: return I->octave < 0 ? L_PURPLE : L_DARK_GREY;
+    case R_OCTP: return I->octave > 0 ? L_PURPLE : L_DARK_GREY;
     case R_KEY:
         if (I->ky[pad].active) return L_WHITE;
         if (d.arg % 12 == I->root) return L_ROYAL_BLUE;
