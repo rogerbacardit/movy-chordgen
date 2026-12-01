@@ -18,6 +18,8 @@ The module id, the folder and the `dsp.so` are still `chordgen`, so existing ins
 
 ## Knobs
 
+**How to reach them:** in Movy, select the ChordGen effect on the track and **press the jog** to enter its parameters; then turn the jog to change page. Page 1 = K1-K8 below; page 2 = PERF, SET (chordset bank: pop / jazz / ambient / drama), FX, OCT, BPM, INV, TILT, BD.
+
 ![Knob map](docs/img/knob-map.png)
 
 | Knob | Parameter | Values |
