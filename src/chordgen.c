@@ -623,6 +623,17 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     if (!I || len < 1 || max < 1) return 0;
     int st = m[0] & 0xF0;
     int is_note = (st == 0x90 || st == 0x80) && len >= 3;
+    uint8_t mm[3];
+#ifdef CHORDGEN_STOCK_PADS
+    if (is_note && m[1] >= 68 && m[1] <= 99) {      /* stock Move pad notes (Schwung without Movy): 8 per row, bottom-left = 68 */
+        int n = m[1] - 68;
+        mm[0] = m[0]; mm[1] = (uint8_t)note_of(n / 8 + 1, n % 8); mm[2] = m[2];
+        m = mm;
+    }
+#endif
+    if (is_note && st == 0x90 && m[2] > 0 && (m[1] < NOTE_BASE || m[1] >= NOTE_BASE + NPADS)) {
+        char b[40]; snprintf(b, sizeof b, "In: note %d (not a pad)", m[1]); bump_status(I, b);
+    }
     if (!is_note || m[1] < NOTE_BASE || m[1] >= NOTE_BASE + NPADS) {
         if (m[0] == 0xF8) {                                    /* MIDI clock: derive tempo */
             if (I->clock_n == 0) I->clock_mark = I->total;

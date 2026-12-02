@@ -23,7 +23,7 @@ stage() { # $1=target dir  $2=id  $3=tarball
 }
 if command -v aarch64-linux-gnu-gcc &>/dev/null; then
     aarch64-linux-gnu-gcc $CFLAGS src/chordgen.c -o build/movy/dsp.so
-    cp build/movy/dsp.so build/schwung/dsp.so
+    aarch64-linux-gnu-gcc $CFLAGS -DCHORDGEN_STOCK_PADS src/chordgen.c -o build/schwung/dsp.so
     stage build/movy chordgen build/chordgen-module.tar.gz
     stage build/schwung chordgen-schwung build/chordgen-schwung-module.tar.gz
 elif command -v docker &>/dev/null && docker info &>/dev/null; then
@@ -35,7 +35,7 @@ DOCKER
     docker run --rm -v "$PWD":/w -w /w "$IMAGE" bash -c "
         set -e
         aarch64-linux-gnu-gcc $CFLAGS src/chordgen.c -o build/movy/dsp.so
-        cp build/movy/dsp.so build/schwung/dsp.so"
+        aarch64-linux-gnu-gcc $CFLAGS -DCHORDGEN_STOCK_PADS src/chordgen.c -o build/schwung/dsp.so"
     TAR_EXTRA="--owner=0 --group=0"
     stage build/movy chordgen build/chordgen-module.tar.gz
     stage build/schwung chordgen-schwung build/chordgen-schwung-module.tar.gz
