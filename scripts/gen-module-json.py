@@ -58,7 +58,7 @@ knobs = [p["key"] for p in knob_params]
 levels = {"root": {"name":"ChordGen","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
     levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--") + " / " + hlab.get(36+i, "--") + " / " + slab.get(36+i, "--"), "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.6.1",
+m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.7.0",
      "description":"ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
@@ -72,6 +72,10 @@ if args.target == "schwung":
                         "without the Movy pad layout and pad LEDs.")
     ui = m["capabilities"]["ui_hierarchy"]
     del ui["pad_layout"], ui["pad_leds_param"]
+else:
+    # Move's own buttons, owned by the module (Movy ui module-feedback): step 1-4 = Strum/Arp/BassDrop/Inv, Left/Right arrows = octave -/+
+    m["capabilities"]["ui_hierarchy"].update(step_buttons_param="step_press", step_up_param="step_up",
+                                             step_leds_param="step_leds", step_bank_param="step_bank")
 out = json.dumps(m, indent=2) + "\n"
 if args.out: open(args.out, "w").write(out)
 else: sys.stdout.write(out)

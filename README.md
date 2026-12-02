@@ -178,10 +178,26 @@ Then load ChordGen as MIDI FX 1 of a Movy track.
 * Stuck notes: every note-on is counted per (channel, note). Note-offs are sent on pad release, on mode/chord/voicing change, on MIDI stop (0xFC), CC123/CC120 and the `panic` parameter. `destroy_instance` has no output buffer, so when the module is unloaded the host must send all-notes-off.
 * At most 16 messages per call; the rest wait in a 1024-event queue.
 
+## Move buttons (Movy package, all layouts)
+
+The Movy package owns the Move's step buttons and the Left/Right arrows while a ChordGen track is selected, so these work in every layout (escala, piano, harmonizer, chordset) without using pads:
+
+| Button | Action | LED |
+|---|---|---|
+| Step 1 | Strum on/off | green when active, grey otherwise |
+| Step 2 | Arp on/off (replaces Strum) | green when active, grey otherwise |
+| Step 3 | Bass drop (cycles 0-2) | purple when on, grey otherwise |
+| Step 4 | Inversion cycle (0-3) | yellow when above 0 |
+| Left / Right arrows | `octave` -1 / +1 (-3..3, revoices held notes, status "Octave: N") | - |
+
+Steps 5-16 do nothing while ChordGen owns the step row. The Up/Down buttons are not forwarded to modules by the Movy ui (it only exposes step buttons and the Left/Right arrows), so the arrows are used instead. The Schwung package does not declare these params; use the `octave` parameter there.
+
+Implementation: `step_press`, `step_up`, `step_leds`, `step_bank` params (declared as `step_buttons_param`, `step_up_param`, `step_leds_param`, `step_bank_param` in the Movy `ui_hierarchy`).
+
 ## Build and test
 
     make test                            # host build + test/smoke.c
     make arm                             # cross-compile for the Move
     python3 scripts/gen-module-json.py --target movy -o module.json   # regenerates module.json (or --target schwung)
 
-Current version: 0.6.1 (v0.6.1 moved the layout to K1 as PRF and Perform to page 2 as PERF; v0.6 added the Harmonizer and Chordset layouts and the `chordset` parameter; the Escala layout's left side is now a chromatic piano keyboard; v0.4 added the `layout` parameter; v0.3 = Escala layout, v0.2 = Piano layout).
+Current version: 0.7.0 (v0.7.0 added step-button toggles and Left/Right-arrow octave in every layout; v0.6.1 moved the layout to K1 as PRF and Perform to page 2 as PERF; v0.6 added the Harmonizer and Chordset layouts and the `chordset` parameter; the Escala layout's left side is now a chromatic piano keyboard; v0.4 added the `layout` parameter; v0.3 = Escala layout, v0.2 = Piano layout).

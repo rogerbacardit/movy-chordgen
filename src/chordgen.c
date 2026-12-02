@@ -578,6 +578,25 @@ static void key_revoice(inst_t *I, int pad) {
 static void revoice_held(inst_t *I) {
     for (int p = 0; p < NPADS; p++) if (I->ky[p].active) key_revoice(I, p);
 }
+
+static void set_mode(inst_t *I, int m);
+/* Shared by the pads and the Move's own buttons (step row / arrows, Movy ui module-feedback). */
+static void shift_octave(inst_t *I, int dir) {
+    int v = clampi(I->octave + dir, -3, 3);
+    if (v != I->octave) { I->octave = v; revoice_held(I); }
+    char b[40]; snprintf(b, sizeof b, "Octave: %d", I->octave); bump_status(I, b);
+}
+static void toggle_role(inst_t *I, int role) {
+    switch (role) {
+    case R_INV:   I->inv_cycle = (I->inv_cycle + 1) % 4; revoice_held(I); break;
+    case R_STRUM: set_mode(I, I->mode == M_STRUM ? M_OFF : M_STRUM); break;
+    case R_ARP:   set_mode(I, I->mode == M_ARP ? M_OFF : M_ARP); break;
+    case R_BDROP: I->bass_drop = (I->bass_drop + 1) % 3; revoice_held(I); break;
+    default: break;
+    }
+}
+/* Step buttons 1-4 (index 0-3): Strum, Arp, Bass drop, Inv cycle. Same roles and LED colours as the toggle pads. */
+static const int STEP_ROLE[4] = { R_STRUM, R_ARP, R_BDROP, R_INV };
 /* Mode changed: stop and retrigger every held key under the new mode. */
 static void restart_held(inst_t *I) {
     for (int p = 0; p < NPADS; p++) {
@@ -623,8 +642,12 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     if (!I || len < 1 || max < 1) return 0;
     int st = m[0] & 0xF0;
     int is_note = (st == 0x90 || st == 0x80) && len >= 3;
-    uint8_t mm[3];
 #ifdef CHORDGEN_STOCK_PADS
+    uint8_t mm[3];
+#endif
+#ifdef CHORDGEN_STOCK_PADS
+    { static int nlog; if (nlog < 400) { FILE *lf = fopen("/data/UserData/schwung/chordgen-debug.log", "a");
+        if (lf) { fprintf(lf, "in len=%d %02x %02x %02x\n", len, m[0], len > 1 ? m[1] : 0, len > 2 ? m[2] : 0); fclose(lf); nlog++; } } }
     if (is_note && m[1] >= 68 && m[1] <= 99) {      /* stock Move pad notes (Schwung without Movy): 8 per row, bottom-left = 68 */
         int n = m[1] - 68;
         mm[0] = m[0]; mm[1] = (uint8_t)note_of(n / 8 + 1, n % 8); mm[2] = m[2];
@@ -664,10 +687,8 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
         if (down && I->nstack < 12) I->stack[I->nstack++] = d.arg;
         revoice_held(I);
         break;
-    case R_INV:   if (down) { I->inv_cycle = (I->inv_cycle + 1) % 4; revoice_held(I); } break;
-    case R_STRUM: if (down) set_mode(I, I->mode == M_STRUM ? M_OFF : M_STRUM); break;
-    case R_ARP:   if (down) set_mode(I, I->mode == M_ARP ? M_OFF : M_ARP); break;
-    case R_BDROP: if (down) { I->bass_drop = (I->bass_drop + 1) % 3; revoice_held(I); } break;
+    case R_INV:   if (down) toggle_role(I, R_INV); break;
+    case R_STRUM: case R_ARP: case R_BDROP: if (down) toggle_role(I, d.role); break;
     case R_QUAL:  I->q_held[d.arg] = down; revoice_held(I); break;
     case R_EXT:   I->e_held[d.arg] = down; revoice_held(I); break;
     case R_INVM: case R_INVP:
@@ -679,9 +700,7 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
         break;
     case R_OCTM: case R_OCTP:
         if (down) {
-            int v = clampi(I->octave + (d.role == R_OCTP ? 1 : -1), -3, 3);
-            if (v != I->octave) { I->octave = v; revoice_held(I); }
-            char b[40]; snprintf(b, sizeof b, "Octave: %d", I->octave); bump_status(I, b);
+            shift_octave(I, d.role == R_OCTP ? 1 : -1);
         }
         break;
     default: break;
@@ -785,6 +804,10 @@ static void ck_set(void *p, const char *k, const char *v) {
         }
         return;
     }
+    /* Move's own buttons (Movy ui module-feedback): step press, release (ignored), Left/Right arrows = octave -/+ */
+    if (!strcmp(k, "step_press")) { int b = atoi(v); if (b >= 0 && b < 4) toggle_role(I, STEP_ROLE[b]); return; }
+    if (!strcmp(k, "step_up")) return;
+    if (!strcmp(k, "step_bank")) { int d = atoi(v); if (d) shift_octave(I, d > 0 ? 1 : -1); return; }
     set_one(I, k, v, 1);
 }
 
@@ -850,6 +873,21 @@ static int ck_get(void *p, const char *k, char *buf, int len) {
     if (!strcmp(k, "pad_leds")) {
         char hx[NPADS * 2 + 1];
         for (int v = 0; v < NPADS; v++) snprintf(hx + v * 2, 3, "%02X", pad_color(I, v));
+        RET("%s", hx);
+    }
+    if (!strcmp(k, "step_bank")) RET("0");               /* >= 0 tells the ui the arrows are ours */
+    if (!strcmp(k, "step_leds")) {                       /* 16 buttons, hex palette index each; 1-4 = Strum Arp BDrop Inv */
+        char hx[33]; memset(hx, '0', 32); hx[32] = 0;
+        for (int b = 0; b < 4; b++) {
+            int c = L_DARK_GREY;
+            switch (STEP_ROLE[b]) {
+            case R_STRUM: c = I->mode == M_STRUM ? L_GREEN_PLAY : L_DARK_GREY; break;
+            case R_ARP:   c = I->mode == M_ARP ? L_GREEN_PLAY : L_DARK_GREY; break;
+            case R_BDROP: c = I->bass_drop ? L_PURPLE : L_DARK_GREY; break;
+            case R_INV:   c = I->inv_cycle ? L_BRIGHT_YELLOW : 74; break;
+            }
+            char t[3]; snprintf(t, sizeof t, "%02X", c); memcpy(hx + b * 2, t, 2);
+        }
         RET("%s", hx);
     }
     if (!strcmp(k, "state")) {

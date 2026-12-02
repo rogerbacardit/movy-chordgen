@@ -228,6 +228,31 @@ int main(int argc, char **argv) {
     send(0x90, TBDROP, 100); CHECK(N == 0, "toggle pad emits no note"); off(TBDROP);
     send(0x90, KC, 0); CHECK(N == 0, "vel0 on of idle key emits nothing");
 
+    /* Move buttons: step 1-4 toggles, Left/Right arrows = octave (all layouts) */
+    {
+        const char *lay[4] = { "escala", "piano", "harmonizer", "chordset" };
+        for (int l = 0; l < 4; l++) {
+            sp("layout", lay[l]); sp("mode", "off"); sp("octave", "0"); sp("bass_drop", "0"); sp("inv_cycle", "0");
+            CHECK(!strcmp(gp("step_bank"), "0"), "step_bank readable");
+            sp("step_bank", "1"); CHECK(!strcmp(gp("octave"), "1"), "%s: arrow right = oct+1", lay[l]);
+            CHECK(strstr(gp("status_text"), ":Octave: 1"), "%s: octave status", lay[l]);
+            sp("step_bank", "-1"); sp("step_bank", "-1"); CHECK(!strcmp(gp("octave"), "-1"), "%s: arrow left x2", lay[l]);
+            for (int i = 0; i < 5; i++) sp("step_bank", "-1"); CHECK(!strcmp(gp("octave"), "-3"), "%s: octave clamps", lay[l]);
+            sp("octave", "0");
+            sp("step_press", "0"); sp("step_up", "0"); CHECK(!strcmp(gp("mode"), "strum"), "%s: step1 strum", lay[l]);
+            { char *s = gp("step_leds"); CHECK(strlen(s) == 32 && !strncmp(s, "7E", 2), "%s: step1 LED green (%s)", lay[l], s); }
+            sp("step_press", "1"); CHECK(!strcmp(gp("mode"), "arp"), "%s: step2 arp replaces strum", lay[l]);
+            { char *s = gp("step_leds"); CHECK(!strncmp(s, "77", 2) && !strncmp(s + 2, "7E", 2), "%s: LEDs follow mode", lay[l]); }
+            sp("step_press", "1"); CHECK(!strcmp(gp("mode"), "off"), "%s: step2 toggles off", lay[l]);
+            sp("step_press", "2"); CHECK(!strcmp(gp("bass_drop"), "1"), "%s: step3 bass drop", lay[l]);
+            { char *s = gp("step_leds"); CHECK(!strncmp(s + 4, "14", 2), "%s: step3 LED purple", lay[l]); }
+            sp("step_press", "3"); CHECK(!strcmp(gp("inv_cycle"), "1"), "%s: step4 inv", lay[l]);
+            sp("step_press", "9"); sp("step_press", "-1");
+            sp("bass_drop", "0"); sp("inv_cycle", "0");
+        }
+        sp("layout", "escala");
+    }
+
     /* LEDs */
     {
         char *s = gp("pad_leds"); CHECK(strlen(s) == 64, "pad_leds len %zu", strlen(s));
