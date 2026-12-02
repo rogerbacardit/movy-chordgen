@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Generate module.json for ChordGen (id chordgen): pad levels v01..v32 (notes 36..67) + K1..K8."""
-import json
+import argparse, json, sys
+ap = argparse.ArgumentParser()
+ap.add_argument("--target", choices=["movy","schwung"], default="movy")
+ap.add_argument("-o", "--out", help="output file (default: stdout)")
+args = ap.parse_args()
 def note_of(r, c): return 36 + (r-1)*4 + (c % 4) + 16*(c//4)
 lab = {}
 # escala left 4x4: chromatic piano keyboard, one octave + C'
@@ -60,4 +64,14 @@ m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.6.1",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
        "ui_hierarchy":{"pad_layout":"drums","pad_leds_param":"pad_leds","status_text_param":"status_text","levels":levels}},
      "author":"movy"}
-json.dump(m, open("module.json","w"), indent=2); open("module.json","a").write("\n")
+if args.target == "schwung":
+    m["id"] = "chordgen-schwung"
+    m["name"] = "ChordGen (Schwung)"
+    m["description"] = ("ChordGen chord engine for plain Schwung, no Movy needed: four pad layouts (harmonizer, chordset, escala, piano) "
+                        "selected with the Profile knob, voicing, strum/slop/arp/pattern, bass, FX CCs. Same dsp.so and parameters as the Movy package, "
+                        "without the Movy pad layout and pad LEDs.")
+    ui = m["capabilities"]["ui_hierarchy"]
+    del ui["pad_layout"], ui["pad_leds_param"]
+out = json.dumps(m, indent=2) + "\n"
+if args.out: open(args.out, "w").write(out)
+else: sys.stdout.write(out)
