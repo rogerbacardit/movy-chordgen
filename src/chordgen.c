@@ -14,17 +14,17 @@
  *     row 2: Dim   m7b5   Aug    Dim7
  *     row 1: Inv   Strum  Arp    BassDrop      (toggles)
  *
- * Param "layout" picks the pad layout: "escala" (above, v0.3) or "piano" (the v0.2 ChordGen grid,
- * driving the same engine - voicing, perform modes, bass, bass drop, FX all still apply):
+ * Param "layout" picks the pad layout: "SCALE" (above, v0.3) or "KEYBOARD" (the v0.2 ChordGen grid,
+ * driving the same engine - voicing, perform modes, bass, bass drop all still apply):
  *   row 4: Dim Min Maj Sus | Inv- Inv+ Oct- Oct+     (qualities held; Inv/Oct step on press)
  *   row 3: 6   m7  M7  9   | Aug  add11 13  Strum    (extensions held; Aug = quality; Strum toggle)
  *   row 2: C#  D#  --  F#  | G#   A#   --   --       (black keys)
  *   row 1: C   D   E   F   | G    A    B    C'       (white keys, C = C3 + 12*octave; root/scale ignored)
- * Layout "harmonizer": every pad is a diatonic chord from root/scale. col = degree I..VII + I',
+ * Layout "HARMONIZER": every pad is a diatonic chord from root/scale. col = degree I..VII + I',
  *   row 1 = triad, 2 = 7th, 3 = sus2, 4 = sus4 (diatonic stacking follows the scale; sus fixed intervals).
- * Layout "chordset": param chordset (pop|jazz|ambient|drama) = bank of 12 chords on rows 2-4 of the
- *   left half (row 2 stable, 3 movement, 4 colour); right half repeats them one octave up. Row 1:
- *   Inv- Inv+ Oct- Oct+ | Strum Arp BassDrop. Root/scale transpose and re-colour the bank.
+ * Layout "CHORDSET": param chordset (pop|jazz|ambient|drama) = bank of 16 chords on the
+ *   left half (row 2 stable, 3 movement, 4 colour, row 1 extras); right half repeats them one octave up. Row 1:
+ *   4 extra chords per bank. Inversion = Move < > buttons. Root/scale transpose and re-colour the bank.
  * Switching layout releases every held note and clears held buttons.
  *
  * All MIDI leaves through one event queue; at most 16 messages are returned per call
@@ -36,6 +36,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "host/midi_fx_api_v1.h"
+#include "host/plugin_api_v1.h"
 
 #define NPADS 32
 #define NOTE_BASE 36
@@ -45,20 +46,18 @@
 #define QMAX 1024
 #define QRESERVE 64          /* note-ons need this much free queue; note-offs may use it */
 #define OUT_CAP MIDI_FX_MAX_OUT_MSGS
-#define FX_HZ 30
 
 enum { R_NONE, R_KEY, R_CHORD, R_INV, R_STRUM, R_ARP, R_BDROP,
        R_PKEY, R_QUAL, R_EXT, R_INVM, R_INVP, R_OCTM, R_OCTP,
-       R_DIA, R_SET };      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
+       R_DIA, R_SET, R_HOLD };      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
 enum { LAY_ESCALA, LAY_PIANO, LAY_HARM, LAY_SET, NLAY };
 enum { K_TRI, K_SEV, K_SUS2, K_SUS4, K_NINE, NKIND };   /* diatonic chord kinds */
 enum { Q_DIM, Q_MIN, Q_MAJ, Q_SUS, Q_AUG, NQ };
 enum { E_6, E_M7M, E_M7, E_9, E_11, E_13, NEXT };   /* E_M7M = minor 7th ("m7"), E_M7 = major 7th ("M7") */
-enum { M_OFF, M_STRUM, M_SLOP, M_ARP, M_PATTERN };
+enum { M_OFF, M_STRUM, M_SLOP, M_ARP, M_PATTERN, M_HARP };
 
 typedef struct { int role, arg; } pad_t;
 
-static const char *NOTE_NAMES[12] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
 
 static const struct { const char *sfx; int n; int iv[4]; } CH[12] = {
     { "",     3, { 0, 4, 7 } },     { "m",    3, { 0, 3, 7 } },
@@ -70,24 +69,26 @@ static const struct { const char *sfx; int n; int iv[4]; } CH[12] = {
 
 static const int SCALES[5][7] = { { 0,2,4,5,7,9,11 }, { 0,2,3,5,7,8,10 }, { 0,2,3,5,7,9,10 },
                                   { 0,2,4,5,7,9,10 }, { 0,2,3,5,7,8,11 } };
-/* Chord Set banks: 12 slots = 3 rows x 4 (row 2 stable, row 3 movement, row 4 colour), each
+/* Chord Set banks: 16 slots = 4 rows x 4 (row 2 stable, row 3 movement, row 4 colour, row 1 extras), each
  * { scale degree 0..6, kind }. Built from the scale, so root/scale transpose and re-colour them. */
 #define SL(d, k) { d, k }
-static const struct { int deg, kind; } BANKS[4][12] = {
+static const struct { int deg, kind; } BANKS[4][16] = {
   /* pop    */ { SL(0,K_TRI), SL(5,K_TRI), SL(3,K_TRI), SL(4,K_TRI),  SL(1,K_TRI), SL(2,K_TRI), SL(3,K_SUS2), SL(4,K_SUS4),
-                 SL(0,K_SEV), SL(3,K_SEV), SL(5,K_SEV), SL(4,K_SEV) },
+                 SL(0,K_SEV), SL(3,K_SEV), SL(5,K_SEV), SL(4,K_SEV),
+                 SL(1,K_SEV), SL(2,K_SEV), SL(6,K_TRI), SL(0,K_SUS2) },
   /* jazz   */ { SL(0,K_SEV), SL(5,K_SEV), SL(3,K_SEV), SL(4,K_SEV),  SL(1,K_SEV), SL(2,K_SEV), SL(4,K_NINE), SL(6,K_SEV),
-                 SL(0,K_NINE), SL(3,K_NINE), SL(1,K_NINE), SL(5,K_NINE) },
+                 SL(0,K_NINE), SL(3,K_NINE), SL(1,K_NINE), SL(5,K_NINE),
+                 SL(2,K_NINE), SL(6,K_NINE), SL(4,K_SUS4), SL(0,K_SUS4) },
   /* ambient*/ { SL(0,K_SUS2), SL(3,K_SUS2), SL(5,K_SEV), SL(0,K_SUS4), SL(1,K_SUS2), SL(4,K_SUS2), SL(2,K_SEV), SL(3,K_SUS4),
-                 SL(0,K_NINE), SL(3,K_NINE), SL(5,K_NINE), SL(4,K_SUS4) },
+                 SL(0,K_NINE), SL(3,K_NINE), SL(5,K_NINE), SL(4,K_SUS4),
+                 SL(1,K_SEV), SL(2,K_SUS4), SL(5,K_SUS2), SL(1,K_NINE) },
   /* drama  */ { SL(0,K_TRI), SL(5,K_TRI), SL(3,K_TRI), SL(2,K_TRI),  SL(6,K_TRI), SL(4,K_TRI), SL(1,K_TRI), SL(3,K_SEV),
-                 SL(0,K_SEV), SL(5,K_SEV), SL(4,K_SEV), SL(1,K_SEV) } };
+                 SL(0,K_SEV), SL(5,K_SEV), SL(4,K_SEV), SL(1,K_SEV),
+                 SL(6,K_SEV), SL(2,K_SEV), SL(0,K_SUS4), SL(4,K_SUS4) } };
 #undef SL
 /* Arp/Pattern rate in beats (quarter notes): 1/4 1/8 1/8T 1/16 1/16T 1/32 1/32T */
 static const double RATE_BEATS[7] = { 1.0, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125, 1.0 / 12 };
 static const int PATTERN[8] = { 1, 0, 1, 1, 0, 1, 1, 0 };     /* chord hits per step */
-/* FX type -> CC: reverb 91, chorus 93, delay 94, phaser 95, drive 77 */
-static const int FX_CC[5] = { 91, 93, 94, 95, 77 };
 
 static int note_of(int row, int col) { return NOTE_BASE + (row - 1) * 4 + (col % 4) + 16 * (col / 4); }
 
@@ -111,7 +112,7 @@ static void init_pads(void) {
 #define SET(r, c, ro, a) g_pads[LAY_PIANO][note_of(r, c) - NOTE_BASE] = (pad_t){ ro, a }
     SET(4,0,R_QUAL,Q_DIM); SET(4,1,R_QUAL,Q_MIN); SET(4,2,R_QUAL,Q_MAJ); SET(4,3,R_QUAL,Q_SUS);
     SET(3,0,R_EXT,E_6);    SET(3,1,R_EXT,E_M7M);  SET(3,2,R_EXT,E_M7);   SET(3,3,R_EXT,E_9);
-    SET(4,4,R_INVM,0); SET(4,5,R_INVP,0); SET(4,6,R_OCTM,0); SET(4,7,R_OCTP,0);
+    SET(4,4,R_INVM,0); SET(4,5,R_INVP,0);
     SET(3,4,R_QUAL,Q_AUG); SET(3,5,R_EXT,E_11); SET(3,6,R_EXT,E_13); SET(3,7,R_STRUM,0);
     static const int white[8] = { 0, 2, 4, 5, 7, 9, 11, 12 };
     for (int c = 0; c < 8; c++) SET(1, c, R_PKEY, white[c]);
@@ -123,8 +124,21 @@ static void init_pads(void) {
             g_pads[LAY_HARM][pi] = (pad_t){ R_DIA, c | (r - 1) << 3 };      /* col = degree 0..7, row = kind */
             if (r >= 2) g_pads[LAY_SET][pi] = (pad_t){ R_SET, (r - 2) * 4 + (c % 4) + 16 * (c / 4) };
         }
-    { static const int tg[8] = { R_INVM, R_INVP, R_OCTM, R_OCTP, R_STRUM, R_ARP, R_BDROP, R_NONE };
-      for (int c = 0; c < 8; c++) g_pads[LAY_SET][note_of(1, c) - NOTE_BASE] = (pad_t){ tg[c], 0 }; }
+    for (int c = 0; c < 4; c++) g_pads[LAY_SET][note_of(1, c) - NOTE_BASE] = (pad_t){ R_SET, 12 + c };   /* row 1 left: extra slots 12-15 */
+#define PAD(l, r, c) g_pads[l][note_of(r, c) - NOTE_BASE]
+    /* The last column is the same in every layout (top to bottom: Strum, Arp, Bass drop, Hold; red LEDs).
+     * What used to live there moves to the bottom row (escala, chordset) or the free pad next to it (piano);
+     * the harmonizer drops its I' octave column. */
+    for (int k = 0; k < 3; k++) {                       /* escala: Sus4 / mMaj7 / Dim7 (col 7, rows 4..2) -> row 1, cols 4..6 */
+        PAD(LAY_ESCALA, 1, 4 + k) = PAD(LAY_ESCALA, 4 - k, 7);
+        PAD(LAY_SET, 1, 4 + k) = PAD(LAY_SET, 4 - k, 7);   /* chordset: the octave-up copies of slots 3, 7, 11 */
+    }
+    PAD(LAY_PIANO, 2, 6) = PAD(LAY_PIANO, 1, 7);        /* piano: C' next to the black keys */
+    for (int l = 0; l < NLAY; l++) {
+        PAD(l, 4, 7) = (pad_t){ R_STRUM, 0 }; PAD(l, 3, 7) = (pad_t){ R_ARP, 0 };
+        PAD(l, 2, 7) = (pad_t){ R_BDROP, 0 }; PAD(l, 1, 7) = (pad_t){ R_HOLD, 0 };
+    }
+#undef PAD
     g_pads_init = 1;
 }
 
@@ -144,8 +158,14 @@ typedef struct { int key, idx, vel, delay; } pend_t;
 typedef struct { const char *key, *label; size_t off; int lo, hi, def; const char *const *opts; } prm_t;
 
 typedef struct {
-    int voicing, mode, rate, ctx, bass, fx_type, fx_amount, detune;     /* knobs K1..K8: root scale voicing mode rate ctx bass fx_amount (fx_type, detune: menu) */
+    int voicing, mode, rate, ctx, bass;
     int octave, root, scale, bpm, inv_cycle, vel_tilt, bass_drop, layout; /* menu / toggles */
+    int last_pad;                                                        /* pad pressed last (-1 = none yet) */
+    int hold;                                                            /* chords keep sounding after the pad is released, until the next pad */
+    uint8_t latched[NPADS];
+    int focus;                                                           /* K4 ("mod") edits the last pressed of R_STRUM / R_ARP / R_BDROP / R_INV */
+    int usb_chan;                                                       /* 0 = auto (keep the note's channel), 1..16 = force on USB */
+    int usb_out;                                                        /* mirror generated notes to the host over USB (External Port) */
     int chordset;                                                       /* Chord Set bank 0..3 */
     int q_held[NQ], e_held[NEXT];                                       /* piano: held buttons */
     int stack[12], nstack;                                              /* held chord pads */
@@ -161,30 +181,29 @@ typedef struct {
     unsigned rng;
     double total;                                   /* samples elapsed (tick) */
     int clock_n; double clock_mark, clock_bpm, clock_seen;
-    double fx_acc, fx_v[5]; int fx_sent[5];
 } inst_t;
 
 static const char *const O_VOI[] = { "root", "inv1", "inv2", "open", "drop2", "spread" };
-static const char *const O_MODE[] = { "off", "strum", "slop", "arp", "pattern" };
+static const char *const O_MODE[] = { "off", "strum", "slop", "arp", "pattern", "harp" };
+static const char *const O_OFFON[] = { "off", "on" };
 static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T" };
 static const char *const O_BASS[] = { "off", "unison", "-1 oct", "-2 oct" };
-static const char *const O_FX[] = { "reverb", "chorus", "delay", "phaser", "drive" };
 static const char *const O_ROOT[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
 static const char *const O_SCALE[] = { "major", "minor", "dorian", "mixolydian", "harm minor" };
-static const char *const O_LAYOUT[] = { "escala", "piano", "harmonizer", "chordset" };
+static const char *const O_LAYOUT[] = { "SCL", "KEY", "HAR", "CHO" };            /* short names: shown on the Move screen */
+static const char *const N_LAYOUT[] = { "SCALE", "KEYBOARD", "HARMONIZER", "CHORDSET" };   /* long names: status line */
+static const char *const O_UCH[] = { "auto","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16" };
 static const char *const O_SET[] = { "pop", "jazz", "ambient", "drama" };
 #define F(f) offsetof(inst_t, f)
 static const prm_t PRM[] = {      /* first 8 = knobs K1..K8 */
     { "root",      "Root",     F(root),      0, 11,  0,   O_ROOT },
     { "scale",     "Scale",    F(scale),     0, 4,   0,   O_SCALE },
     { "voicing",   "Voicing",  F(voicing),   0, 5,   0,   O_VOI },
-    { "mode",      "Perform",  F(mode),      0, 4,   0,   O_MODE },
+    { "mode",      "Perform",  F(mode),      0, 5,   0,   O_MODE },
+    { "hold",      "Hold",     F(hold),      0, 1,   0,   O_OFFON },
     { "rate",      "Rate",     F(rate),      0, 6,   3,   O_RATE },
     { "ctx",       "Time/Gate",F(ctx),       0, 100, 40,  NULL },
     { "bass",      "Bass",     F(bass),      0, 3,   0,   O_BASS },
-    { "fx_amount", "FX amt",   F(fx_amount), 0, 100, 0,   NULL },
-    { "fx_type",   "FX",       F(fx_type),   0, 4,   0,   O_FX },
-    { "detune",    "Detune",   F(detune),    0, 25,  0,   NULL },
     { "octave",    "Octave",   F(octave),    -3, 3,  0,   NULL },
     { "bpm",       "BPM",      F(bpm),       40, 240, 120, NULL },
     { "inv_cycle", "Inv cycle",F(inv_cycle), 0, 3,   0,   NULL },
@@ -192,6 +211,8 @@ static const prm_t PRM[] = {      /* first 8 = knobs K1..K8 */
     { "bass_drop", "Bass drop",F(bass_drop), 0, 2,   0,   NULL },
     { "layout",    "Layout",   F(layout),    0, 3,   0,   O_LAYOUT },
     { "chordset",  "Chord set",F(chordset),  0, 3,   0,   O_SET },
+    { "usb_out",   "USB Out",  F(usb_out),   0, 1,   0,   O_OFFON },
+    { "usb_chan",  "USB Ch",   F(usb_chan),  0, 16,  0,   O_UCH },
 };
 #undef F
 #define NPRM ((int)(sizeof PRM / sizeof PRM[0]))
@@ -212,11 +233,20 @@ static int q_push(inst_t *I, const uint8_t *m, int len, int is_off) {
     I->qn++;
     return 1;
 }
+static const host_api_v1_t *g_host;   /* for the USB/external MIDI mirror of the generated notes */
 static int q_drain(inst_t *I, uint8_t out[][3], int lens[], int max) {
     int n = 0;
     if (max > OUT_CAP) max = OUT_CAP;
     while (n < max && I->qn > 0) {
         memcpy(out[n], I->q[I->qh], 3); lens[n] = I->ql[I->qh];
+        { const uint8_t *q = I->q[I->qh]; int t = q[0] & 0xF0;
+          if (I->usb_out && g_host && g_host->midi_send_external && (t == 0x90 || t == 0x80)) {
+              uint8_t st = I->usb_chan ? (uint8_t)(t | (I->usb_chan - 1)) : q[0];
+              uint8_t pk[4] = { (uint8_t)(0x20 | (t >> 4)), st, q[1], q[2] };
+              g_host->midi_send_external(pk, 4);
+              pk[0] = (uint8_t)(t >> 4);
+              g_host->midi_send_external(pk, 4);
+          } }
         I->qh = (I->qh + 1) % QMAX; I->qn--; n++;
     }
     return n;
@@ -255,9 +285,15 @@ static void key_stop(inst_t *I, int pad) {
     K->gate_left = 0;
 }
 static void key_release(inst_t *I, int pad) {
+    I->latched[pad] = 0;
     if (!I->ky[pad].active) return;
     key_stop(I, pad);
     I->ky[pad].active = 0;
+}
+
+/* Hold: let go of every chord that is only still sounding because of it. */
+static void release_latched(inst_t *I) {
+    for (int p = 0; p < NPADS; p++) if (I->latched[p]) key_release(I, p);
 }
 
 /* Release everything and make sure no refcount is left over. */
@@ -477,6 +513,10 @@ static void step_fire(inst_t *I, key_t_ *K) {
     if (I->mode == M_ARP) {
         int i = K->arp_step % K->nc;
         voice_on(I, K, i, tilt_vel(I, K->vel, i, K->nc));
+    } else if (I->mode == M_HARP) {                     /* ping-pong sweep: up through the chord, then back down */
+        int cyc = 2 * K->nc - 2, p = K->arp_step % cyc;
+        int i = p < K->nc ? p : cyc - p;
+        voice_on(I, K, i, tilt_vel(I, K->vel, i, K->nc));
     } else if (PATTERN[K->arp_step % 8]) {
         int acc = (K->arp_step % 8 == 0) ? 100 : 85;
         for (int i = 0; i < K->nc; i++) voice_on(I, K, i, tilt_vel(I, K->vel * acc / 100, i, K->nc));
@@ -521,14 +561,24 @@ static void bump_status(inst_t *I, const char *txt) {
     snprintf(I->status, sizeof I->status, "%s", txt);
     I->status_seq++;
 }
-static void name_status(inst_t *I, const key_t_ *K) {
-    char nm[40];
-    snprintf(nm, sizeof nm, "%s%s", NOTE_NAMES[K->rootn % 12], K->chord >= 0 ? K->sfx : "");
-    if (K->chord >= 0 && K->inv > 0) {
-        size_t l = strlen(nm);
-        snprintf(nm + l, sizeof nm - l, " /%d", K->inv);
-    }
-    bump_status(I, nm);
+/* The status text is the Movy toast: it shows which performance modes are on, never chord names. */
+static void mode_text(const inst_t *I, char b[40]) {
+    b[0] = 0;
+    const char *sep = "";
+    if (I->mode == M_STRUM) { strcat(b, "STRUM"); sep = " | "; }
+    else if (I->mode == M_ARP) { strcat(b, "ARP"); sep = " | "; }
+    else if (I->mode == M_SLOP) { strcat(b, "SLOP"); sep = " | "; }
+    else if (I->mode == M_PATTERN) { strcat(b, "PATTERN"); sep = " | "; }
+    else if (I->mode == M_HARP) { strcat(b, "HARP"); sep = " | "; }
+    if (I->hold) { strcat(b, sep); strcat(b, "HOLD"); sep = " | "; }
+    if (I->bass_drop) { size_t l = strlen(b); snprintf(b + l, 40 - l, "%sBASS DROP %d", sep, I->bass_drop); sep = " | "; }
+    if (I->inv_cycle) { size_t l = strlen(b); snprintf(b + l, 40 - l, "%sINV %d", sep, I->inv_cycle); }
+    if (!b[0]) snprintf(b, 40, "NORMAL");
+}
+static void bump_modes(inst_t *I) {
+    char b[40];
+    mode_text(I, b);
+    bump_status(I, b);
 }
 
 static void key_press(inst_t *I, int pad, int chan, int vel) {
@@ -536,10 +586,9 @@ static void key_press(inst_t *I, int pad, int chan, int vel) {
     key_t_ *K = &I->ky[pad];
     memset(K, 0, sizeof *K);
     K->active = 1; K->chan = chan & 15; K->vel = vel; K->deg = g_pads[I->layout][pad].arg;
-    I->last_chan = K->chan;
+    I->last_chan = K->chan; I->last_pad = pad;
     key_build(I, K);
     key_trigger(I, pad);
-    name_status(I, K);
 }
 
 /* Held key: apply the current chord/voicing/bass settings in place. Notes shared by the old
@@ -554,7 +603,6 @@ static void key_revoice(inst_t *I, int pad) {
         nk.arp_step = 0; nk.timer = 0; nk.gate_left = 0;
         *K = nk;
         key_trigger(I, pad);
-        name_status(I, K);
         return;
     }
     cancel_pend(I, pad);
@@ -572,7 +620,6 @@ static void key_revoice(inst_t *I, int pad) {
         else if (!arp || j >= K->nc) voice_on(I, K, j, tilt_vel(I, K->vel, j, K->n));
     }
     K->arp_step = old.arp_step; K->timer = old.timer; K->gate_left = old.gate_left;
-    name_status(I, K);
 }
 
 static void revoice_held(inst_t *I) {
@@ -580,6 +627,7 @@ static void revoice_held(inst_t *I) {
 }
 
 static void set_mode(inst_t *I, int m);
+static void set_one(inst_t *I, const char *k, const char *v, int notify);
 /* Shared by the pads and the Move's own buttons (step row / arrows, Movy ui module-feedback). */
 static void shift_octave(inst_t *I, int dir) {
     int v = clampi(I->octave + dir, -3, 3);
@@ -587,16 +635,17 @@ static void shift_octave(inst_t *I, int dir) {
     char b[40]; snprintf(b, sizeof b, "Octave: %d", I->octave); bump_status(I, b);
 }
 static void toggle_role(inst_t *I, int role) {
+    if (role == R_STRUM || role == R_ARP || role == R_BDROP || role == R_INV) I->focus = role;
+    if (role == R_HOLD) { set_one(I, "hold", I->hold ? "off" : "on", 0); bump_modes(I); return; }
     switch (role) {
-    case R_INV:   I->inv_cycle = (I->inv_cycle + 1) % 4; revoice_held(I); break;
+    case R_INV:   I->inv_cycle = (I->inv_cycle + 1) % 4; revoice_held(I); bump_modes(I); break;
     case R_STRUM: set_mode(I, I->mode == M_STRUM ? M_OFF : M_STRUM); break;
     case R_ARP:   set_mode(I, I->mode == M_ARP ? M_OFF : M_ARP); break;
-    case R_BDROP: I->bass_drop = (I->bass_drop + 1) % 3; revoice_held(I); break;
+    case R_BDROP: I->bass_drop = (I->bass_drop + 1) % 3; revoice_held(I); bump_modes(I); break;
     default: break;
     }
 }
-/* Step buttons 1-4 (index 0-3): Strum, Arp, Bass drop, Inv cycle. Same roles and LED colours as the toggle pads. */
-static const int STEP_ROLE[4] = { R_STRUM, R_ARP, R_BDROP, R_INV };
+/* Step buttons 1-12 (index 0-11) = root note C..B (all layouts). */
 /* Mode changed: stop and retrigger every held key under the new mode. */
 static void restart_held(inst_t *I) {
     for (int p = 0; p < NPADS; p++) {
@@ -619,7 +668,7 @@ static void *ck_create(const char *dir, const char *cfg) {
     inst_t *I = calloc(1, sizeof *I);
     if (!I) return NULL;
     for (int i = 0; i < NPRM; i++) PV(I, &PRM[i]) = PRM[i].def;
-    I->sample_rate = 44100; I->rng = 2463534242u;
+    I->sample_rate = 44100; I->rng = 2463534242u; I->focus = R_STRUM; I->last_pad = -1;
     return I;
 }
 static void ck_destroy(void *p) { free(p); }   /* no output channel here: callers should send CC123/stop first */
@@ -633,8 +682,7 @@ static void set_mode(inst_t *I, int m) {
     if (I->mode == m) return;
     I->mode = m;
     restart_held(I);
-    char b[40]; snprintf(b, sizeof b, "Perform: %s", O_MODE[m]);
-    bump_status(I, b);
+    bump_modes(I);
 }
 
 static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int lens[], int max) {
@@ -655,7 +703,6 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     }
 #endif
     if (is_note && st == 0x90 && m[2] > 0 && (m[1] < NOTE_BASE || m[1] >= NOTE_BASE + NPADS)) {
-        char b[40]; snprintf(b, sizeof b, "In: note %d (not a pad)", m[1]); bump_status(I, b);
     }
     if (!is_note || m[1] < NOTE_BASE || m[1] >= NOTE_BASE + NPADS) {
         if (m[0] == 0xF8) {                                    /* MIDI clock: derive tempo */
@@ -680,7 +727,9 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     I->pad_down[pad] = down;
     switch (d.role) {
     case R_KEY: case R_PKEY: case R_DIA: case R_SET:
-        if (down) key_press(I, pad, m[0] & 15, m[2]); else key_release(I, pad);
+        if (down) { release_latched(I); key_press(I, pad, m[0] & 15, m[2]); }
+        else if (I->hold && I->ky[pad].active) I->latched[pad] = 1;     /* hold: keep sounding until the next pad */
+        else key_release(I, pad);
         break;
     case R_CHORD:
         stack_remove(I, d.arg);
@@ -688,19 +737,15 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
         revoice_held(I);
         break;
     case R_INV:   if (down) toggle_role(I, R_INV); break;
-    case R_STRUM: case R_ARP: case R_BDROP: if (down) toggle_role(I, d.role); break;
+    case R_STRUM: case R_ARP: case R_BDROP: case R_HOLD: if (down) toggle_role(I, d.role); break;
     case R_QUAL:  I->q_held[d.arg] = down; revoice_held(I); break;
     case R_EXT:   I->e_held[d.arg] = down; revoice_held(I); break;
     case R_INVM: case R_INVP:
         if (down) {
+            I->focus = R_INV;
             int v = clampi(I->inv_cycle + (d.role == R_INVP ? 1 : -1), 0, 3);
             if (v != I->inv_cycle) { I->inv_cycle = v; revoice_held(I); }
-            char b[40]; snprintf(b, sizeof b, "Inv: %d", I->inv_cycle); bump_status(I, b);
-        }
-        break;
-    case R_OCTM: case R_OCTP:
-        if (down) {
-            shift_octave(I, d.role == R_OCTP ? 1 : -1);
+            bump_modes(I);
         }
         break;
     default: break;
@@ -708,27 +753,11 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     return q_drain(I, out, lens, max);
 }
 
-static void fx_tick(inst_t *I) {
-    if (I->fx_acc < (double)I->sample_rate / FX_HZ) return;
-    I->fx_acc = 0;
-    int emitted = 0;
-    for (int t = 0; t < 5; t++) {
-        double target = (t == I->fx_type) ? I->fx_amount * 127.0 / 100.0 : 0.0;
-        I->fx_v[t] += 0.35 * (target - I->fx_v[t]);              /* one-pole smoothing */
-        if (I->fx_v[t] - target < 0.5 && target - I->fx_v[t] < 0.5) I->fx_v[t] = target;
-        int r = clampi((int)(I->fx_v[t] + 0.5), 0, 127);
-        if (!emitted && r != I->fx_sent[t]) {                     /* max one CC per update => <= 30 Hz */
-            uint8_t m[3] = { (uint8_t)(0xB0 | I->last_chan), (uint8_t)FX_CC[t], (uint8_t)r };
-            if (q_push(I, m, 3, 0)) { I->fx_sent[t] = r; emitted = 1; }
-        }
-    }
-}
-
 static int ck_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], int max) {
     inst_t *I = p;
     if (!I) return 0;
     if (sr > 0) I->sample_rate = sr;
-    I->total += frames; I->fx_acc += frames;
+    I->total += frames;
     for (int i = 0; i < I->npend; ) {
         pend_t *e = &I->pend[i];
         e->delay -= frames;
@@ -749,7 +778,6 @@ static int ck_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
         for (int g = 0; K->timer <= 0 && g < 8; g++) { step_fire(I, K); K->timer += step_samples(I); }
         if (K->timer <= 0) K->timer = step_samples(I);
     }
-    fx_tick(I);
     return q_drain(I, out, lens, max);
 }
 
@@ -765,13 +793,14 @@ static void set_one(inst_t *I, const char *k, const char *v, int notify) {
         int nv = clampi(parse_val(p, v), p->lo, p->hi), old = PV(I, p);
         if (nv == old) return;
         if (!strcmp(k, "mode")) { PV(I, p) = nv; restart_held(I); }
+        else if (!strcmp(k, "hold")) { PV(I, p) = nv; if (!nv) release_latched(I); }
         else if (!strcmp(k, "layout")) {
             panic_all(I);                               /* release held notes, then forget held buttons */
             I->nstack = 0;
             memset(I->q_held, 0, sizeof I->q_held); memset(I->e_held, 0, sizeof I->e_held);
             memset(I->pad_down, 0, sizeof I->pad_down);
             PV(I, p) = nv;
-            if (notify) { char b[40]; snprintf(b, sizeof b, "Layout: %s", O_LAYOUT[nv]); bump_status(I, b); }
+            if (notify) { char b[40]; snprintf(b, sizeof b, "Layout: %s", N_LAYOUT[nv]); bump_status(I, b); }
             return;
         }
         else {
@@ -779,26 +808,79 @@ static void set_one(inst_t *I, const char *k, const char *v, int notify) {
             if (!strcmp(k, "voicing") || !strcmp(k, "bass") || !strcmp(k, "octave") || !strcmp(k, "root") ||
                 !strcmp(k, "scale") || !strcmp(k, "chordset") || !strcmp(k, "inv_cycle") || !strcmp(k, "bass_drop")) revoice_held(I);
         }
+        if (notify && (!strcmp(k, "mode") || !strcmp(k, "hold") || !strcmp(k, "inv_cycle") || !strcmp(k, "bass_drop"))) { bump_modes(I); return; }
         if (notify) {
             char b[40];
             if (!strcmp(k, "ctx")) {
                 if (I->mode >= M_ARP) snprintf(b, sizeof b, "Gate: %d%%", gate_pct(I));
                 else snprintf(b, sizeof b, "Strum: %dms", strum_ms(I));
             } else if (p->opts) snprintf(b, sizeof b, "%s: %s", p->label, p->opts[nv - p->lo]);
-            else snprintf(b, sizeof b, "%s: %d%s", p->label, nv, !strcmp(k, "fx_amount") ? "%" : !strcmp(k, "detune") ? "c" : "");
+            else snprintf(b, sizeof b, "%s: %d%s", p->label, nv, "");
             if (!strcmp(k, "root") || !strcmp(k, "scale")) {       /* tell the user where it has no effect */
-                if (I->layout < LAY_HARM) snprintf(b + strlen(b), sizeof b - strlen(b), " (HARM/SET)");
-            } else if (!strcmp(k, "chordset") && I->layout != LAY_SET) snprintf(b + strlen(b), sizeof b - strlen(b), " (SET only)");
+                if (I->layout < LAY_HARM) snprintf(b + strlen(b), sizeof b - strlen(b), " (HAR/CHO)");
+            } else if (!strcmp(k, "chordset") && I->layout != LAY_SET) snprintf(b + strlen(b), sizeof b - strlen(b), " (CHO only)");
             bump_status(I, b);
         }
         return;
     }
 }
 
+/* K4 "mod": one knob whose meaning follows the last pressed toggle (0..60). Strum / Arp: the shared ctx
+ * (strum ms / gate %, ~1.7 per step); Bass drop: 0-2; Inv: 0-3. The footer and the toast say which one it is. */
+static int mod_get(const inst_t *I) {
+    switch (I->focus) {
+    case R_BDROP: return I->bass_drop * 30;
+    case R_INV:   return I->inv_cycle * 20;
+    default:      return (I->ctx * 60 + 50) / 100;
+    }
+}
+static void mod_text(const inst_t *I, char *b, size_t n) {
+    switch (I->focus) {
+    case R_ARP:   snprintf(b, n, "GATE %d%%", gate_pct(I)); break;
+    case R_BDROP: snprintf(b, n, "BDROP %d", I->bass_drop); break;
+    case R_INV:   snprintf(b, n, "INV %d", I->inv_cycle); break;
+    default:      snprintf(b, n, "STRUM %dMS", strum_ms(I)); break;
+    }
+}
+static void footer_text(const inst_t *I, char b[56]) {
+    char m[32] = "", k[24];
+    const char *mo = I->mode == M_STRUM ? "STRUM" : I->mode == M_ARP ? "ARP" : I->mode == M_SLOP ? "SLOP" : I->mode == M_PATTERN ? "PAT" : I->mode == M_HARP ? "HARP" : "";
+    size_t l = (size_t)snprintf(m, sizeof m, "%s", mo);
+    if (I->hold) l += (size_t)snprintf(m + l, sizeof m - l, "%sHOLD", l ? " " : "");
+    if (I->bass_drop) l += (size_t)snprintf(m + l, sizeof m - l, "%sBD%d", l ? " " : "", I->bass_drop);
+    if (I->inv_cycle) snprintf(m + l, sizeof m - l, "%s" "INV%d", l ? " " : "", I->inv_cycle);
+    mod_text(I, k, sizeof k);
+    snprintf(b, 56, "%s|%s", m[0] ? m : "NORMAL", k);       /* <= 32 chars: the Move font is 4 px wide */
+}
+/* Header text (shown after the track label): the root, plus the chord that is sounding. */
+static void header_text(const inst_t *I, char *b, size_t n) {
+    int p = -1;
+    if (I->last_pad >= 0 && I->ky[I->last_pad].active) p = I->last_pad;
+    else for (int q = NPADS - 1; q >= 0; q--) if (I->ky[q].active) { p = q; break; }
+    if (p < 0) { snprintf(b, n, "%s", O_ROOT[I->root]); return; }
+    const key_t_ *K = &I->ky[p];
+    char nm[40];
+    size_t l = (size_t)snprintf(nm, sizeof nm, "%s%s", O_ROOT[((K->rootn % 12) + 12) % 12], K->chord >= 0 ? K->sfx : "");
+    if (K->chord >= 0 && K->inv > 0 && l < sizeof nm - 6) snprintf(nm + l, sizeof nm - l, " /%d", K->inv);
+    snprintf(b, n, "%s | %s", O_ROOT[I->root], nm);
+}
+static void set_one(inst_t *I, const char *k, const char *v, int notify);
+static void mod_set(inst_t *I, int v) {
+    v = clampi(v, 0, 60);
+    char t[16];
+    switch (I->focus) {
+    case R_BDROP: snprintf(t, sizeof t, "%d", v * 3 / 61); set_one(I, "bass_drop", t, 0); break;
+    case R_INV:   snprintf(t, sizeof t, "%d", v * 4 / 61); set_one(I, "inv_cycle", t, 0); break;
+    default:      snprintf(t, sizeof t, "%d", (v * 100 + 30) / 60); set_one(I, "ctx", t, 0); break;
+    }
+    char b[40]; mod_text(I, b, sizeof b); bump_status(I, b);
+}
+
 static void ck_set(void *p, const char *k, const char *v) {
     inst_t *I = p;
     if (!I || !k || !v) return;
     if (!strcmp(k, "panic")) { panic_all(I); return; }
+    if (!strcmp(k, "mod")) { mod_set(I, atoi(v)); return; }
     if (!strcmp(k, "state")) {
         for (int i = 0; i < NPRM; i++) {
             char q[40]; snprintf(q, sizeof q, "\"%s\":", PRM[i].key);
@@ -808,20 +890,31 @@ static void ck_set(void *p, const char *k, const char *v) {
         return;
     }
     /* Move's own buttons (Movy ui module-feedback): step press, release (ignored), Left/Right arrows = octave -/+ */
-    if (!strcmp(k, "step_press")) { int b = atoi(v); if (b >= 0 && b < 4) toggle_role(I, STEP_ROLE[b]); return; }
+    if (!strcmp(k, "step_press")) { int b = atoi(v); if (b >= 0 && b < 12) { char t[8]; snprintf(t, sizeof t, "%d", b); set_one(I, "root", t, 1); } return; }
     if (!strcmp(k, "step_up")) return;
-    if (!strcmp(k, "step_bank")) { int d = atoi(v); if (d) shift_octave(I, d > 0 ? 1 : -1); return; }
+    if (!strcmp(k, "step_bank")) {                      /* Move < / > buttons (ui bank arrows): inversion -/+ */
+        int d = atoi(v);
+        if (d) I->focus = R_INV;
+        if (d) { int nv = clampi(I->inv_cycle + (d > 0 ? 1 : -1), 0, 3); if (nv != I->inv_cycle) { I->inv_cycle = nv; revoice_held(I); } bump_modes(I); }
+        return;
+    }
+    if (!strcmp(k, "octave_step")) { int d = atoi(v); if (d) shift_octave(I, d > 0 ? 1 : -1); return; }   /* Move + / - buttons */
     set_one(I, k, v, 1);
 }
 
 /* palette indices (same as movy-looper) */
 enum { L_OFF = 0, L_ORANGE = 3, L_YELLOW = 7, L_BRIGHT_YELLOW = 8, L_LIME = 9, L_CYAN = 14, L_PURPLE = 20,
        L_PINK = 26, L_ROYAL_BLUE = 17, L_BLUE = 125, L_GREEN_PLAY = 126, L_LIGHT_GREY = 118, L_DARK_GREY = 119,
-       L_WHITE = 120 };
+       L_WHITE = 120, L_RED = 127, L_DEEP_RED = 65 };
 
 static int pad_color(const inst_t *I, int pad) {
     pad_t d = g_pads[I->layout][pad];
     switch (d.role) {
+    case R_STRUM: case R_ARP: case R_BDROP: case R_INV: case R_HOLD: {      /* last column: always red, bright when on */
+        int on = d.role == R_STRUM ? I->mode == M_STRUM : d.role == R_ARP ? I->mode == M_ARP
+               : d.role == R_BDROP ? I->bass_drop > 0 : d.role == R_HOLD ? I->hold : I->inv_cycle > 0;
+        return on ? L_RED : L_DEEP_RED;
+    }
     case R_PKEY: return I->ky[pad].active ? L_WHITE : L_LIGHT_GREY;    /* black keys lit like white ones */
     case R_DIA: case R_SET: {
         static const int kc[NKIND] = { 77, 92, 115, 99, 72 };
@@ -840,9 +933,6 @@ static int pad_color(const inst_t *I, int pad) {
     /* lit = that direction does something now (Inv- only above 0, Inv+ only below 3) */
     case R_INVM: return I->inv_cycle > 0 ? L_BRIGHT_YELLOW : 74;
     case R_INVP: return I->inv_cycle < 3 ? L_BRIGHT_YELLOW : 74;
-    /* purple = the octave shift is currently in that direction */
-    case R_OCTM: return I->octave < 0 ? L_PURPLE : L_DARK_GREY;
-    case R_OCTP: return I->octave > 0 ? L_PURPLE : L_DARK_GREY;
     case R_KEY:
         if (I->ky[pad].active) return L_WHITE;
         if (d.arg % 12 == I->root) return L_ROYAL_BLUE;
@@ -853,10 +943,6 @@ static int pad_color(const inst_t *I, int pad) {
         for (int i = 0; i < I->nstack; i++) on |= I->stack[i] == d.arg;
         return on ? br[d.arg / 4] : di[d.arg / 4];
     }
-    case R_INV:   return I->inv_cycle ? L_BRIGHT_YELLOW : 74;
-    case R_STRUM: return I->mode == M_STRUM ? L_GREEN_PLAY : L_DARK_GREY;
-    case R_ARP:   return I->mode == M_ARP ? L_GREEN_PLAY : L_DARK_GREY;
-    case R_BDROP: return I->bass_drop ? L_PURPLE : L_DARK_GREY;
     default: return L_OFF;
     }
 }
@@ -873,22 +959,20 @@ static int ck_get(void *p, const char *k, char *buf, int len) {
     if (!strcmp(k, "bpm_eff")) RET("%d", (int)(60.0 * I->sample_rate / step_samples(I) * RATE_BEATS[I->rate] + 0.5));
     if (!strcmp(k, "queued")) RET("%d", I->qn);
     if (!strcmp(k, "status_text")) RET("%u:%s", I->status_seq, I->status);
+    if (!strcmp(k, "hdr_text")) { char t[64]; header_text(I, t, sizeof t); RET("%s", t); }       /* shown at the top of the screen on every page */
+    if (!strcmp(k, "footer")) { char t[56]; footer_text(I, t); RET("%s", t); }
+    if (!strcmp(k, "mod")) RET("%d", mod_get(I));
+    if (!strcmp(k, "step_bank")) RET("0");               /* >= 0 tells the ui the < > arrows are ours (inversion) */
     if (!strcmp(k, "pad_leds")) {
         char hx[NPADS * 2 + 1];
         for (int v = 0; v < NPADS; v++) snprintf(hx + v * 2, 3, "%02X", pad_color(I, v));
         RET("%s", hx);
     }
-    if (!strcmp(k, "step_bank")) RET("0");               /* >= 0 tells the ui the arrows are ours */
-    if (!strcmp(k, "step_leds")) {                       /* 16 buttons, hex palette index each; 1-4 = Strum Arp BDrop Inv */
+    if (!strcmp(k, "step_leds")) {                       /* 16 buttons, hex palette index each; 1-12 = root C..B (selected blue, naturals grey, sharps dim) */
         char hx[33]; memset(hx, '0', 32); hx[32] = 0;
-        for (int b = 0; b < 4; b++) {
-            int c = L_DARK_GREY;
-            switch (STEP_ROLE[b]) {
-            case R_STRUM: c = I->mode == M_STRUM ? L_GREEN_PLAY : L_DARK_GREY; break;
-            case R_ARP:   c = I->mode == M_ARP ? L_GREEN_PLAY : L_DARK_GREY; break;
-            case R_BDROP: c = I->bass_drop ? L_PURPLE : L_DARK_GREY; break;
-            case R_INV:   c = I->inv_cycle ? L_BRIGHT_YELLOW : 74; break;
-            }
+        static const int sharp[12] = { 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0 };
+        for (int b = 0; b < 12; b++) {
+            int c = b == I->root ? L_ROYAL_BLUE : sharp[b] ? L_DARK_GREY : L_LIGHT_GREY;
             char t[3]; snprintf(t, sizeof t, "%02X", c); memcpy(hx + b * 2, t, 2);
         }
         RET("%s", hx);
@@ -912,7 +996,7 @@ static int ck_get(void *p, const char *k, char *buf, int len) {
                 n += snprintf(buf + n, len - n, "]}");
             } else n += snprintf(buf + n, len - n, "\"type\":\"int\",\"min\":%d,\"max\":%d,\"step\":1}", q->lo, q->hi);
         }
-        if (n < len) n += snprintf(buf + n, len - n, "]");
+        if (n < len) n += snprintf(buf + n, len - n, ",{\"key\":\"mod\",\"name\":\"Mod\",\"type\":\"int\",\"min\":0,\"max\":60,\"step\":1}]");
         return n;
     }
 #undef RET
@@ -926,4 +1010,4 @@ static midi_fx_api_v1_t g_api = {
     .set_param = ck_set, .get_param = ck_get
 };
 
-midi_fx_api_v1_t *move_midi_fx_init(const struct host_api_v1 *host) { (void)host; return &g_api; }
+midi_fx_api_v1_t *move_midi_fx_init(const struct host_api_v1 *host) { g_host = (const host_api_v1_t *)host; return &g_api; }

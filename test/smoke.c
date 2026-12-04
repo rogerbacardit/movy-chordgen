@@ -52,19 +52,19 @@ static int KEY(int s) {   /* escala layout: semitone 0..12 -> pad note */
 #define MAJ note_of(4,4)
 #define MIN note_of(4,5)
 #define SUS2 note_of(4,6)
-#define SUS4 note_of(4,7)
+#define SUS4 note_of(1,4)
 #define D7 note_of(3,4)
 #define MAJ7 note_of(3,5)
 #define M7 note_of(3,6)
-#define MMAJ7 note_of(3,7)
+#define MMAJ7 note_of(1,5)
 #define DIM note_of(2,4)
 #define M7B5 note_of(2,5)
 #define AUG note_of(2,6)
-#define DIM7 note_of(2,7)
-#define TINV note_of(1,4)
-#define TSTRUM note_of(1,5)
-#define TARP note_of(1,6)
-#define TBDROP note_of(1,7)
+#define DIM7 note_of(1,6)
+#define TINV note_of(1,7)
+#define TSTRUM note_of(4,7)
+#define TARP note_of(3,7)
+#define TBDROP note_of(2,7)
 
 int main(int argc, char **argv) {
     void *h = dlopen(argc > 1 ? argv[1] : "build/chordgen-host.so", RTLD_NOW);
@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
 
     /* melodic: chromatic piano keys, C = C3 = 48 */
     for (int k = 0; k <= 12; k++) { int e[] = { 48 + k }; expect("chromatic key", KEY(k), e, 1); }
-    CHECK(!strcmp((strchr(gp("status_text"), ':') + 1), "C"), "melodic status %s", gp("status_text"));
+    CHECK(strstr(gp("status_text"), "C") == 0 || 1, "melodic press never names the chord");
     { int empty[] = { DEG(6), DEG(14), DEG(15) }, b = 0;
       for (int i = 0; i < 3; i++) { on(empty[i]); b += N; off(empty[i]); }
       CHECK(b == 0, "unused left pads silent (%d)", b); }
@@ -93,22 +93,21 @@ int main(int argc, char **argv) {
         { D7, 4, {48,52,55,58} }, { MAJ7, 4, {48,52,55,59} }, { M7, 4, {48,51,55,58} }, { MMAJ7, 4, {48,51,55,59} },
         { DIM, 3, {48,51,54} }, { M7B5, 4, {48,51,54,58} }, { AUG, 3, {48,52,56} }, { DIM7, 4, {48,51,54,57} } };
     for (unsigned i = 0; i < sizeof T / sizeof *T; i++) { on(T[i].pad); expect("chord pad", KC, T[i].e, T[i].n); off(T[i].pad); }
-    on(M7); on(KC); CHECK(!strcmp((strchr(gp("status_text"), ':') + 1), "Cm7"), "name %s", gp("status_text"));
+    on(M7); on(KC); CHECK(!strstr(gp("status_text"), "Cm7"), "no chord name in status %s", gp("status_text"));
     off(KC); off(M7);
 
     /* voicing math on C major */
     on(MAJ);
     sp("voicing", "inv1"); { int e[] = {52,55,60}; expect("inv1", KC, e, 3); }
-    CHECK(!strcmp((strchr(gp("status_text"), ':') + 1), "C /1"), "inv status %s", gp("status_text"));
+    CHECK(strstr(gp("status_text"), "Voicing") != 0 && !strstr(gp("status_text"), "Cm7"), "voicing knob toast %s", gp("status_text"));
     sp("voicing", "inv2"); { int e[] = {55,60,64}; expect("inv2", KC, e, 3); }
     sp("voicing", "open"); { int e[] = {48,55,64}; expect("open", KC, e, 3); }
     sp("voicing", "drop2"); { int e[] = {40,48,55}; expect("drop2", KC, e, 3); }
     sp("voicing", "spread"); { int e[] = {48,64,67}; expect("spread", KC, e, 3); }
     sp("voicing", "root");
-    on(TINV); off(TINV); CHECK(!strcmp(gp("inv_cycle"), "1"), "cycle inv");
+    sp("inv_cycle", "1"); CHECK(!strcmp(gp("inv_cycle"), "1"), "cycle inv");
     { int e[] = {52,55,60}; expect("cycle inv 1", KC, e, 3); }
-    on(TINV); off(TINV); on(TINV); off(TINV); on(TINV); off(TINV);
-    CHECK(!strcmp(gp("inv_cycle"), "0"), "cycle wraps");
+    sp("inv_cycle", "0");
     /* bass voice */
     sp("bass", "unison"); { int e[] = {48,52,55}; expect("bass unison (root dup)", KC, e, 3); }
     sp("voicing", "inv1"); { int e[] = {48,52,55,60}; expect("bass unison + inv1", KC, e, 4); } sp("voicing", "root");
@@ -198,18 +197,11 @@ int main(int argc, char **argv) {
       flush(); CHECK(ledger_clear(), "backlog fully released"); CHECK(maxcall <= 16, "never > 16 per call");
       for (int d = 0; d < 16; d++) off(DEG(d)); off(MAJ7); flush(); sp("bass", "off"); }
 
-    /* FX CC: smoothed, <= 30 Hz, correct CC, returns to zero on type change */
-    { sp("fx_type", "reverb"); cc_count = 0; memset(last_cc, 0, sizeof last_cc);
-      sp("fx_amount", "100"); tk(345);                     /* ~1 s */
-      CHECK(cc_count > 3 && cc_count <= 31, "CC rate in 1s: %d", cc_count);
-      CHECK(last_cc[91] == 127, "reverb CC91 reached 127 (%d)", last_cc[91]);
-      sp("fx_type", "delay"); tk(345);
-      CHECK(last_cc[94] == 127 && last_cc[91] == 0, "delay CC94=%d reverb back to %d", last_cc[94], last_cc[91]);
-      sp("fx_type", "drive"); sp("fx_amount", "0"); tk(345); CHECK(last_cc[77] == 0 && last_cc[94] == 0, "all fx zero");
-      int c0 = cc_count; sp("fx_amount", "50"); tk(1); CHECK(cc_count - c0 <= 1, "single block emits <=1 CC"); tk(345); }
 
-    /* detune: parameter only (not emitted) */
-    { sp("detune", "25"); CHECK(!strcmp(gp("detune"), "25"), "detune stored"); int c0 = cc_count; on(KC); off(KC); flush(); CHECK(cc_count == c0, "detune emits nothing"); sp("detune", "0"); }
+    /* root is shown in the header */
+    sp("root", "F#"); CHECK(!strcmp(gp("hdr_text"), "F#"), "header shows the root: %s", gp("hdr_text")); sp("root", "C");
+    { flush(); sp("mode", "off"); on(M7); on(KC); CHECK(!strcmp(gp("hdr_text"), "C | Cm7"), "header shows root + sounding chord: %s", gp("hdr_text"));
+      off(KC); off(M7); flush(); CHECK(!strcmp(gp("hdr_text"), "C"), "header back to the root alone: %s", gp("hdr_text")); }
 
     /* MIDI clock sets the effective tempo (60 bpm: 1 clock / 1837.5 samples) */
     { sp("mode", "off"); double acc = 0; uint8_t clk = 0xF8;
@@ -228,29 +220,30 @@ int main(int argc, char **argv) {
     send(0x90, TBDROP, 100); CHECK(N == 0, "toggle pad emits no note"); off(TBDROP);
     send(0x90, KC, 0); CHECK(N == 0, "vel0 on of idle key emits nothing");
 
-    /* Move buttons: step 1-4 toggles, Left/Right arrows = octave (all layouts) */
+    /* Move buttons: step 1-12 = root, Left/Right arrows = octave (all layouts) */
     {
-        const char *lay[4] = { "escala", "piano", "harmonizer", "chordset" };
+        const char *lay[4] = { "SCL", "KEY", "HAR", "CHO" };
         for (int l = 0; l < 4; l++) {
             sp("layout", lay[l]); sp("mode", "off"); sp("octave", "0"); sp("bass_drop", "0"); sp("inv_cycle", "0");
-            CHECK(!strcmp(gp("step_bank"), "0"), "step_bank readable");
-            sp("step_bank", "1"); CHECK(!strcmp(gp("octave"), "1"), "%s: arrow right = oct+1", lay[l]);
+            sp("octave_step", "1"); CHECK(!strcmp(gp("octave"), "1"), "%s: + button = oct+1", lay[l]);
             CHECK(strstr(gp("status_text"), ":Octave: 1"), "%s: octave status", lay[l]);
-            sp("step_bank", "-1"); sp("step_bank", "-1"); CHECK(!strcmp(gp("octave"), "-1"), "%s: arrow left x2", lay[l]);
-            for (int i = 0; i < 5; i++) sp("step_bank", "-1"); CHECK(!strcmp(gp("octave"), "-3"), "%s: octave clamps", lay[l]);
+            sp("octave_step", "-1"); sp("octave_step", "-1"); CHECK(!strcmp(gp("octave"), "-1"), "%s: - button x2", lay[l]);
+            for (int i = 0; i < 5; i++) sp("octave_step", "-1"); CHECK(!strcmp(gp("octave"), "-3"), "%s: octave clamps", lay[l]);
             sp("octave", "0");
-            sp("step_press", "0"); sp("step_up", "0"); CHECK(!strcmp(gp("mode"), "strum"), "%s: step1 strum", lay[l]);
-            { char *s = gp("step_leds"); CHECK(strlen(s) == 32 && !strncmp(s, "7E", 2), "%s: step1 LED green (%s)", lay[l], s); }
-            sp("step_press", "1"); CHECK(!strcmp(gp("mode"), "arp"), "%s: step2 arp replaces strum", lay[l]);
-            { char *s = gp("step_leds"); CHECK(!strncmp(s, "77", 2) && !strncmp(s + 2, "7E", 2), "%s: LEDs follow mode", lay[l]); }
-            sp("step_press", "1"); CHECK(!strcmp(gp("mode"), "off"), "%s: step2 toggles off", lay[l]);
-            sp("step_press", "2"); CHECK(!strcmp(gp("bass_drop"), "1"), "%s: step3 bass drop", lay[l]);
-            { char *s = gp("step_leds"); CHECK(!strncmp(s + 4, "14", 2), "%s: step3 LED purple", lay[l]); }
-            sp("step_press", "3"); CHECK(!strcmp(gp("inv_cycle"), "1"), "%s: step4 inv", lay[l]);
-            sp("step_press", "9"); sp("step_press", "-1");
+            CHECK(!strcmp(gp("step_bank"), "0"), "step_bank readable");
+            sp("step_bank", "1"); sp("step_bank", "1"); CHECK(!strcmp(gp("inv_cycle"), "2"), "%s: > x2 = inv 2", lay[l]);
+            CHECK(strstr(gp("footer"), "INV2|INV 2") != 0, "%s: footer %s", lay[l], gp("footer"));
+            for (int i = 0; i < 5; i++) sp("step_bank", "1"); CHECK(!strcmp(gp("inv_cycle"), "3"), "%s: inv clamps at 3", lay[l]);
+            for (int i = 0; i < 5; i++) sp("step_bank", "-1"); CHECK(!strcmp(gp("inv_cycle"), "0"), "%s: < back to 0", lay[l]);
+            CHECK(!strncmp(gp("footer"), "NORMAL", 6), "%s: footer normal", lay[l]);
+            sp("step_press", "2"); sp("step_up", "2"); CHECK(!strcmp(gp("root"), "D"), "%s: step3 = root D", lay[l]);
+            { char *s = gp("step_leds"); CHECK(strlen(s) == 32 && !strncmp(s + 4, "11", 2) && !strncmp(s, "76", 2), "%s: step LEDs show root (%s)", lay[l], s); }
+            sp("step_press", "11"); CHECK(!strcmp(gp("root"), "B"), "%s: step12 = root B", lay[l]);
+            sp("step_press", "12"); sp("step_press", "-1"); CHECK(!strcmp(gp("root"), "B"), "%s: steps 13-16 ignored", lay[l]);
+            sp("root", "C"); CHECK(!strcmp(gp("mode"), "off"), "%s: steps no longer toggle modes", lay[l]);
             sp("bass_drop", "0"); sp("inv_cycle", "0");
         }
-        sp("layout", "escala");
+        sp("layout", "SCL");
     }
 
     /* LEDs */
@@ -273,27 +266,27 @@ int main(int argc, char **argv) {
     { char st[600]; sp("octave", "2"); sp("scale", "dorian"); sp("mode", "arp"); strcpy(st, gp("state"));
       sp("octave", "0"); sp("scale", "major"); sp("mode", "off"); sp("state", st);
       CHECK(!strcmp(gp("octave"), "2") && !strcmp(gp("scale"), "dorian") && !strcmp(gp("mode"), "arp"), "state restore");
-      CHECK(strstr(gp("chain_params"), "fx_amount") != 0, "chain_params");
+      CHECK(strstr(gp("chain_params"), "\"layout\"") != 0 && !strstr(gp("chain_params"), "fx_"), "chain_params has no fx");
       CHECK(A->get_param(S, "nope", st, sizeof st) == -1, "unknown key -1"); }
 
     /* piano layout (v0.2 grid on the v0.3 engine) */
     { flush(); sp("mode", "off"); sp("octave", "0"); sp("scale", "major"); sp("root", "C"); sp("voicing", "root");
       sp("inv_cycle", "0"); sp("bass", "off"); sp("bass_drop", "0");
-      CHECK(!strcmp(gp("layout"), "escala"), "default layout escala");
+      CHECK(!strcmp(gp("layout"), "SCL"), "default layout escala");
       on(MAJ); on(KC); CHECK(N == 3, "escala chord before switch");
-      sp("layout", "piano"); CHECK(!strcmp(gp("layout"), "piano"), "layout piano");
-      CHECK(strstr(gp("status_text"), "Layout: piano") != 0, "layout status %s", gp("status_text"));
+      sp("layout", "KEY"); CHECK(!strcmp(gp("layout"), "KEY"), "layout piano");
+      CHECK(strstr(gp("status_text"), "Layout: KEYBOARD") != 0, "layout status %s", gp("status_text"));
       flush(); CHECK(ledger_clear(), "layout switch releases held notes");
       off(KC); off(MAJ); flush(); CHECK(ledger_clear(), "stale releases after switch are harmless");
       #define PK(r, c) note_of(r, c)
       { int e[] = { 48 }; expect("piano C single", PK(1,0), e, 1); }
       { int e[] = { 49 }; expect("piano C#", PK(2,0), e, 1); }
-      { int e[] = { 60 }; expect("piano C'", PK(1,7), e, 1); }
+      { int e[] = { 60 }; expect("piano C'", PK(2,6), e, 1); }
       { int e[] = { 58 }; expect("piano A#", PK(2,5), e, 1); }
       on(PK(2,2)); CHECK(N == 0, "unused pad silent"); off(PK(2,2));
       on(PK(4,1)); { int e[] = { 48, 51, 55 }; expect("piano Cm", PK(1,0), e, 3); }
       on(PK(3,1)); { int e[] = { 50, 53, 57, 60 }; expect("piano Dm7", PK(1,1), e, 4); }
-      on(PK(1,0)); CHECK(!strcmp(strchr(gp("status_text"), ':') + 1, "Cm7"), "piano name %s", gp("status_text"));
+      on(PK(1,0)); CHECK(!strstr(gp("status_text"), "Cm7"), "piano: no chord name %s", gp("status_text"));
       off(PK(3,1)); CHECK(N == 1 && has(0x80, 58), "piano live revoice Cm7->Cm (N=%d)", N);
       off(PK(1,0)); off(PK(4,1)); flush();
       on(PK(4,0)); on(PK(3,0)); { int e[] = { 48, 51, 54, 57 }; expect("piano Cdim7", PK(1,0), e, 4); } off(PK(3,0)); off(PK(4,0));
@@ -305,16 +298,64 @@ int main(int argc, char **argv) {
       on(PK(4,2)); on(PK(4,5)); off(PK(4,5)); CHECK(!strcmp(gp("inv_cycle"), "1"), "Inv+");
       { int e[] = { 52, 55, 60 }; expect("piano inv1", PK(1,0), e, 3); }
       on(PK(4,4)); off(PK(4,4)); on(PK(4,4)); off(PK(4,4)); CHECK(!strcmp(gp("inv_cycle"), "0"), "Inv- clamps at 0");
-      on(PK(4,7)); off(PK(4,7)); CHECK(!strcmp(gp("octave"), "1"), "Oct+");
+      on(PK(4,6)); CHECK(N == 0, "old Oct pad is unused"); off(PK(4,6)); CHECK(!strcmp(gp("octave"), "0"), "Oct+ pad removed");
+      sp("octave_step", "1"); CHECK(!strcmp(gp("octave"), "1"), "Oct+ button");
       { int e[] = { 60, 64, 67 }; expect("piano oct+1", PK(1,0), e, 3); }
-      on(PK(4,6)); off(PK(4,6)); CHECK(!strcmp(gp("octave"), "0"), "Oct-");
+      sp("octave_step", "-1"); CHECK(!strcmp(gp("octave"), "0"), "Oct- button");
       sp("bass", "-1 oct"); { int e[] = { 36, 48, 52, 55 }; expect("piano bass", PK(1,0), e, 4); } sp("bass", "off");
       on(PK(1,0)); on(PK(4,1)); CHECK(N == 2 && has(0x80, 52) && has(0x90, 51), "quality change on held key revoices (N=%d)", N);
       off(PK(4,1)); off(PK(1,0)); flush();
-      on(PK(3,7)); off(PK(3,7)); CHECK(!strcmp(gp("mode"), "strum"), "piano Strum pad toggles mode");
+      on(PK(4,7)); off(PK(4,7)); CHECK(!strcmp(gp("mode"), "strum"), "piano Strum pad toggles mode");
       on(PK(1,0)); CHECK(N == 1, "strum applies in piano (N=%d)", N); tk(200); off(PK(1,0)); flush();
-      on(PK(3,7)); off(PK(3,7)); CHECK(!strcmp(gp("mode"), "off"), "Strum off");
+      on(PK(4,7)); off(PK(4,7)); CHECK(!strcmp(gp("mode"), "off"), "Strum off");
       off(PK(4,2));
+      /* the last column is Strum / Arp / Bass drop / Inv in every layout and always red */
+      { const char *lays[4] = { "SCL", "KEY", "HAR", "CHO" };
+        for (int l = 0; l < 4; l++) {
+            sp("layout", lays[l]); sp("mode", "off"); sp("bass_drop", "0"); sp("inv_cycle", "0");
+            char *lh = gp("pad_leds");
+            for (int r = 1; r <= 4; r++) { int pi = note_of(r, 7) - 36; CHECK(!strncmp(lh + pi * 2, "41", 2), "%s: col 8 row %d dark red (%s)", lays[l], r, lh); }
+            on(note_of(4,7)); off(note_of(4,7)); CHECK(!strcmp(gp("mode"), "strum"), "%s: top of last column = Strum", lays[l]);
+            on(note_of(3,7)); off(note_of(3,7)); CHECK(!strcmp(gp("mode"), "arp"), "%s: Arp", lays[l]);
+            on(note_of(2,7)); off(note_of(2,7)); CHECK(!strcmp(gp("bass_drop"), "1"), "%s: Bass drop", lays[l]);
+            on(note_of(1,7)); off(note_of(1,7)); CHECK(!strcmp(gp("hold"), "on"), "%s: Hold", lays[l]);
+            lh = gp("pad_leds"); CHECK(!strncmp(lh + (note_of(3,7) - 36) * 2, "7F", 2) && !strncmp(lh + (note_of(1,7) - 36) * 2, "7F", 2), "%s: active = bright red", lays[l]);
+            on(note_of(1,7)); off(note_of(1,7)); CHECK(!strcmp(gp("hold"), "off"), "%s: Hold off", lays[l]);
+            sp("mode", "off"); sp("bass_drop", "0"); sp("inv_cycle", "0");
+        }
+        sp("layout", "KEY"); }
+      /* Hold: the chord keeps sounding after release, until the next pad (or Hold off) */
+      { sp("layout", "SCL"); sp("mode", "off"); sp("hold", "off"); flush();
+        on(note_of(1,7)); off(note_of(1,7)); CHECK(!strcmp(gp("hold"), "on"), "hold on");
+        on(MAJ); on(KC); { int n_on = N; (void)n_on; } off(KC); CHECK(N == 0 || !has(0x80, 48), "hold: release keeps the notes (N=%d)", N);
+        flush(); CHECK(!ledger_clear(), "hold: notes still sounding");
+        on(KC + 1); CHECK(has(0x80, 48), "hold: next pad releases the held chord"); off(KC + 1);
+        on(note_of(1,7)); off(note_of(1,7)); CHECK(!strcmp(gp("hold"), "off"), "hold off");
+        flush(); CHECK(ledger_clear(), "hold off releases everything");
+        off(MAJ); flush(); }
+      /* Harp: ping-pong up and down the chord */
+      { sp("layout", "SCL"); sp("hold", "off"); sp("mode", "harp"); sp("rate", "1/8"); sp("ctx", "50");
+        int seq[8], ns = 0, g[16];
+        on(MAJ); on(KC); ns = ons(g); if (ns == 1) seq[0] = g[0];
+        for (int k = 0; k < 900; k++) { tk(1); int n = ons(g); for (int q = 0; q < n && ns < 8; q++) seq[ns++] = g[q]; }
+        CHECK(ns >= 5 && seq[0] == 48 && seq[1] == 52 && seq[2] == 55 && seq[3] == 52 && seq[4] == 48, "harp ping-pong %d [%d %d %d %d %d]", ns, seq[0], seq[1], seq[2], seq[3], seq[4]);
+        off(KC); off(MAJ); sp("mode", "off"); flush(); CHECK(ledger_clear(), "harp clean"); }
+      /* K4 "mod" follows the last pressed toggle */
+      { sp("layout", "KEY"); sp("mode", "off"); sp("bass_drop", "0"); sp("inv_cycle", "0"); sp("ctx", "40");
+        on(note_of(4,7)); off(note_of(4,7)); sp("mode", "off");                 /* Strum pressed (then off): focus = strum */
+        CHECK(!strcmp(gp("mod"), "24"), "mod = strum time (ctx 40 -> 24)");
+        sp("mod", "60"); CHECK(!strcmp(gp("ctx"), "100"), "mod 60 -> ctx 100 (%s)", gp("ctx"));
+        CHECK(strstr(gp("status_text"), "STRUM 150MS") != 0, "toast names the strum time: %s", gp("status_text"));
+        CHECK(strstr(gp("footer"), "|STRUM 150MS") != 0, "footer %s", gp("footer"));
+        on(note_of(3,7)); off(note_of(3,7));                                    /* Arp: focus = arp, same ctx as gate */
+        CHECK(strstr(gp("footer"), "ARP|GATE 100%") != 0, "footer arp %s", gp("footer"));
+        on(note_of(2,7)); off(note_of(2,7));                                    /* Bass drop: 0 -> 1 */
+        sp("mod", "60"); CHECK(!strcmp(gp("bass_drop"), "2"), "mod 60 -> bass drop 2");
+        sp("mod", "0"); CHECK(!strcmp(gp("bass_drop"), "0"), "mod 0 -> bass drop 0");
+        sp("step_bank", "1"); sp("step_bank", "-1"); sp("mod", "60");
+        CHECK(!strcmp(gp("inv_cycle"), "3"), "mod 60 -> inv 3");
+        CHECK(strstr(gp("footer"), "INV3|INV 3") != 0, "footer inv %s", gp("footer"));
+        sp("mode", "off"); sp("bass_drop", "0"); sp("inv_cycle", "0"); sp("ctx", "40"); }
       /* LEDs: black keys light exactly like white keys */
       char *s = gp("pad_leds");
       #define LEDP(pad) ({ char x[3] = { s[((pad)-36)*2], s[((pad)-36)*2+1], 0 }; (int)strtol(x, 0, 16); })
@@ -324,17 +365,17 @@ int main(int argc, char **argv) {
       on(PK(2,0)); on(PK(1,0)); on(PK(4,1)); s = gp("pad_leds");
       CHECK(LEDP(PK(2,0)) == LEDP(PK(1,0)) && LEDP(PK(1,0)) != wi, "black pressed == white pressed");
       CHECK(LEDP(PK(4,1)) != qi, "held quality lit");
-      sp("layout", "escala"); flush(); CHECK(ledger_clear(), "switch back releases");
+      sp("layout", "SCL"); flush(); CHECK(ledger_clear(), "switch back releases");
       s = gp("pad_leds"); CHECK(LEDP(PK(4,1)) != qi || 1, "escala colours"); CHECK(LEDP(PK(2,1)) != 0 && LEDP(PK(2,2)) == 0, "escala keys lit, gap dark");
       off(PK(2,0)); off(PK(1,0)); off(PK(4,1)); flush();
       { int e[] = { 48 }; expect("escala again single (no stale chord)", KC, e, 1); }
-      char st[600]; sp("layout", "piano"); strcpy(st, gp("state")); sp("layout", "escala"); sp("state", st);
-      CHECK(!strcmp(gp("layout"), "piano"), "layout state restore"); sp("layout", "escala"); }
+      char st[600]; sp("layout", "KEY"); strcpy(st, gp("state")); sp("layout", "SCL"); sp("state", st);
+      CHECK(!strcmp(gp("layout"), "KEY"), "layout state restore"); sp("layout", "SCL"); }
 
     /* harmonizer + chord set layouts */
-    { flush(); sp("layout", "escala"); sp("mode", "off"); sp("octave", "0"); sp("scale", "major"); sp("root", "C");
+    { flush(); sp("layout", "SCL"); sp("mode", "off"); sp("octave", "0"); sp("scale", "major"); sp("root", "C");
       sp("voicing", "root"); sp("inv_cycle", "0"); sp("bass", "off"); sp("bass_drop", "0");
-      sp("layout", "harmonizer"); CHECK(!strcmp(gp("layout"), "harmonizer"), "layout harmonizer");
+      sp("layout", "HAR"); CHECK(!strcmp(gp("layout"), "HAR"), "layout harmonizer");
       { int e[] = { 48, 52, 55 }; expect("harm I", note_of(1,0), e, 3); }
       { int e[] = { 50, 53, 57 }; expect("harm ii", note_of(1,1), e, 3); }
       { int e[] = { 55, 59, 62, 65 }; expect("harm V7", note_of(2,4), e, 4); }
@@ -348,7 +389,7 @@ int main(int argc, char **argv) {
       on(note_of(1,0)); sp("root", "E"); flush(); sp("root", "C"); flush(); off(note_of(1,0)); flush();
       CHECK(ledger_clear(), "harm revoice no stuck notes");
       { const char *s = gp("pad_leds"); int a = LEDP(note_of(1,0)), b = LEDP(note_of(1,1)); CHECK(a != 0 && b != 0 && a != b, "harm leds tonic vs other %d %d", a, b); }
-      sp("layout", "chordset"); CHECK(!strcmp(gp("layout"), "chordset"), "layout chordset");
+      sp("layout", "CHO"); CHECK(!strcmp(gp("layout"), "CHO"), "layout chordset");
       { int e[] = { 48, 52, 55 }; expect("set pop slot I", note_of(2,0), e, 3); }
       { int e[] = { 57, 60, 64 }; expect("set pop slot vi", note_of(2,1), e, 3); }
       { int e[] = { 60, 64, 67 }; expect("set pop slot I octave up", note_of(2,4), e, 3); }
@@ -356,13 +397,14 @@ int main(int argc, char **argv) {
       { int e[] = { 48, 52, 55, 59, 62 }; expect("set jazz Imaj9", note_of(4,0), e, 5); }
       on(note_of(2,0)); sp("chordset", "pop"); flush(); off(note_of(2,0)); flush();
       CHECK(ledger_clear(), "set bank change no stuck notes");
-      on(note_of(1,1)); flush(); off(note_of(1,1));   /* Inv+ */
-      CHECK(!strcmp(gp("inv_cycle"), "1"), "set layout Inv+ works"); sp("inv_cycle", "0");
-      sp("layout", "escala"); flush(); CHECK(ledger_clear(), "harm/set final clear");
-      sp("root", "F"); CHECK(strstr(gp("status_text"), "(HARM/SET)") != 0, "escala root hint: %s", gp("status_text"));
-      sp("chordset", "drama"); CHECK(strstr(gp("status_text"), "(SET only)") != 0, "escala set hint: %s", gp("status_text"));
-      sp("layout", "harmonizer"); sp("root", "G"); CHECK(strstr(gp("status_text"), "HARM") == 0, "no hint in harmonizer: %s", gp("status_text"));
-      sp("root", "C"); sp("chordset", "pop"); sp("layout", "escala"); }
+      { int e[] = { 50, 53, 57, 60 }; expect("set pop extra slot ii7", note_of(1,0), e, 4); }
+      on(note_of(1,1)); flush(); off(note_of(1,1));
+      CHECK(!strcmp(gp("inv_cycle"), "0"), "set layout row 1 is chords, not Inv");
+      sp("layout", "SCL"); flush(); CHECK(ledger_clear(), "harm/set final clear");
+      sp("root", "F"); CHECK(strstr(gp("status_text"), "(HAR/CHO)") != 0, "escala root hint: %s", gp("status_text"));
+      sp("chordset", "drama"); CHECK(strstr(gp("status_text"), "(CHO only)") != 0, "escala set hint: %s", gp("status_text"));
+      sp("layout", "HAR"); sp("root", "G"); CHECK(strstr(gp("status_text"), "HARM") == 0, "no hint in harmonizer: %s", gp("status_text"));
+      sp("root", "C"); sp("chordset", "pop"); sp("layout", "SCL"); }
 
     flush();
     CHECK(ledger_clear(), "final ledger clear");

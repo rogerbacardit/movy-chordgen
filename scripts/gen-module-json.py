@@ -27,39 +27,47 @@ hlab = {note_of(r, c): rom[c] + hk[r-1] for r in range(1, 5) for c in range(8)}
 # layout "chordset": rows 2-4 = stable / movement / colour, 12 slots, right half = same one octave up
 slab = {note_of(r, c): "Set %s%d%s" % ("ABC"[r-2], c % 4 + 1, "'" if c >= 4 else "") for r in range(2, 5) for c in range(8)}
 for c, n in enumerate(["Inv-","Inv+","Oct-","Oct+","Strum","Arp","BassDrop"]): slab[note_of(1, c)] = n
-def E(key, name, short, opts, d=0): return dict(key=key,name=name,short_name=short,type="enum",options_as_string=True,options=opts,default=d)
+def E(key, name, short, opts, d=0, so=None):
+    e = dict(key=key,name=name,short_name=short,type="enum",options_as_string=True,options=opts,default=d)
+    if so: e["short_options"] = so
+    e["peek"] = False          # turning an enum changes it in place: no option-list panel over the page
+    return e
 def P(key, name, short, mn, mx, d, step=1): return dict(key=key,name=name,short_name=short,type="int",min=mn,max=mx,default=d,step=step)
 # Page 1 (the 8 knobs): PRF (the layout / profile) first, so it is the first thing to reach.
-# Perform (the old PRF) moved to the head of page 2 and is called PERF so the two never share a label.
+# Perform is knob 4 (PERF); Root moved off the knobs onto step buttons 1-12 (kept as a menu param).
 knob_params = [
-  E("layout","Profile","PRF",["escala","piano","harmonizer","chordset"]),
-  E("root","Root","ROOT",["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]),
-  E("scale","Scale","SCL",["major","minor","dorian","mixolydian","harm minor"]),
-  E("voicing","Voicing","VOI",["root","inv1","inv2","open","drop2","spread"]),
-  E("rate","Rate","RATE",["1/4","1/8","1/8T","1/16","1/16T","1/32","1/32T"],3),
-  P("ctx","Strum ms / Gate %","T/G",0,100,40),
-  E("bass","Bass","BASS",["off","unison","-1 oct","-2 oct"]),
-  P("fx_amount","FX Amount","AMT",0,100,0),
-]
-# Page 2 onwards, in this order.
-menu_params = [
-  E("mode","Perform","PERF",["off","strum","slop","arp","pattern"]),
+  E("layout","Layout","LAY",["SCL","KEY","HAR","CHO"]),
+  E("scale","Scale","SCL",["major","minor","dorian","mixolydian","harm minor"],0,["MAJ","MIN","DOR","MIX","HMIN"]),
   E("chordset","Chord Set","SET",["pop","jazz","ambient","drama"]),
-  E("fx_type","FX Type","FX",["reverb","chorus","delay","phaser","drive"]),
-  P("octave","Octave","OCT",-3,3,0),
-  P("bpm","BPM (no clock)","BPM",40,240,120),
-  P("inv_cycle","Inv Cycle","INV",0,3,0),
+  E("voicing","Voicing","VOI",["root","inv1","inv2","open","drop2","spread"]),
+  E("mode","Perform","PERF",["off","strum","slop","arp","pattern","harp"]),
+  E("rate","Rate","RATE",["1/4","1/8","1/8T","1/16","1/16T","1/32","1/32T"],3),
+  P("mod","Mod: last pressed Strum / Arp / Bass Drop / Inv","MOD",0,60,24),
   P("vel_tilt","Velocity Tilt","TILT",-50,50,0,5),
-  P("bass_drop","Bass Drop","BD",0,2,0),
-  P("detune","Detune (no-op)","DET",0,25,0),
 ]
+# Page 2. Root (steps 1-12, shown in the header), Inv (< > buttons, MOD) and ctx (MOD) are not knobs in the Movy package.
+menu_params = [
+  E("bass","Bass","BASS",["off","unison","-1 oct","-2 oct"]),
+  P("bass_drop","Bass Drop","BD",0,2,0),
+  E("hold","Hold (last pad)","HOLD",["off","on"]),
+  P("octave","Octave","OCT",-3,3,0),
+  E("usb_out","USB Out (notes to computer)","USB",["off","on"]),
+  E("usb_chan","USB Channel","UCH",["auto"]+[str(i) for i in range(1,17)]),
+  P("bpm","BPM (no clock)","BPM",40,240,120),
+]
+if args.target == "schwung":      # no step buttons / arrows there: keep these reachable as plain parameters
+    menu_params += [
+      E("root","Root","ROOT",["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]),
+      P("inv_cycle","Inv Cycle","INV",0,3,0),
+      P("ctx","Strum ms / Gate %","T/G",0,100,40),
+    ]
 params = knob_params + menu_params
 knobs = [p["key"] for p in knob_params]
 levels = {"root": {"name":"ChordGen","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
-    levels["v%02d"%(i+1)] = {"name": lab.get(36+i, "-") + " / " + plab.get(36+i, "--") + " / " + hlab.get(36+i, "--") + " / " + slab.get(36+i, "--"), "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.7.0",
-     "description":"ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass, FX CCs (Movy drums layout, needs ui-module-leds-v14)",
+    levels["v%02d"%(i+1)] = {"name": "", "note": 36+i, "knobs": []}
+m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.17.1",
+     "description":"ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
        "ui_hierarchy":{"pad_layout":"drums","pad_leds_param":"pad_leds","status_text_param":"status_text","levels":levels}},
@@ -68,14 +76,15 @@ if args.target == "schwung":
     m["id"] = "chordgen-schwung"
     m["name"] = "ChordGen (Schwung)"
     m["description"] = ("ChordGen chord engine for plain Schwung, no Movy needed: four pad layouts (harmonizer, chordset, escala, piano) "
-                        "selected with the Profile knob, voicing, strum/slop/arp/pattern, bass, FX CCs. Same dsp.so and parameters as the Movy package, "
+                        "selected with the Profile knob, voicing, strum/slop/arp/pattern, bass. Same dsp.so and parameters as the Movy package, "
                         "without the Movy pad layout and pad LEDs.")
     ui = m["capabilities"]["ui_hierarchy"]
     del ui["pad_layout"], ui["pad_leds_param"]
 else:
-    # Move's own buttons, owned by the module (Movy ui module-feedback): step 1-4 = Strum/Arp/BassDrop/Inv, Left/Right arrows = octave -/+
+    # Move's own buttons, owned by the module (Movy ui module-feedback): steps 1-12 = root C..B, Move + / - buttons = octave +/-, < > = inversion -/+, footer_param = persistent mode line, header_param = root at the top
     m["capabilities"]["ui_hierarchy"].update(step_buttons_param="step_press", step_up_param="step_up",
-                                             step_leds_param="step_leds", step_bank_param="step_bank")
+                                             step_leds_param="step_leds", plus_minus_param="octave_step",
+                                             step_bank_param="step_bank", footer_param="footer", header_param="hdr_text")
 out = json.dumps(m, indent=2) + "\n"
 if args.out: open(args.out, "w").write(out)
 else: sys.stdout.write(out)
