@@ -358,7 +358,11 @@ int main(int argc, char **argv) {
       CHECK(ledger_clear(), "set bank change no stuck notes");
       on(note_of(1,1)); flush(); off(note_of(1,1));   /* Inv+ */
       CHECK(!strcmp(gp("inv_cycle"), "1"), "set layout Inv+ works"); sp("inv_cycle", "0");
-      sp("layout", "escala"); flush(); CHECK(ledger_clear(), "harm/set final clear"); }
+      sp("layout", "escala"); flush(); CHECK(ledger_clear(), "harm/set final clear");
+      sp("root", "F"); CHECK(strstr(gp("status_text"), "(HARM/SET)") != 0, "escala root hint: %s", gp("status_text"));
+      sp("chordset", "drama"); CHECK(strstr(gp("status_text"), "(SET only)") != 0, "escala set hint: %s", gp("status_text"));
+      sp("layout", "harmonizer"); sp("root", "G"); CHECK(strstr(gp("status_text"), "HARM") == 0, "no hint in harmonizer: %s", gp("status_text"));
+      sp("root", "C"); sp("chordset", "pop"); sp("layout", "escala"); }
 
     flush();
     CHECK(ledger_clear(), "final ledger clear");

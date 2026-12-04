@@ -786,6 +786,9 @@ static void set_one(inst_t *I, const char *k, const char *v, int notify) {
                 else snprintf(b, sizeof b, "Strum: %dms", strum_ms(I));
             } else if (p->opts) snprintf(b, sizeof b, "%s: %s", p->label, p->opts[nv - p->lo]);
             else snprintf(b, sizeof b, "%s: %d%s", p->label, nv, !strcmp(k, "fx_amount") ? "%" : !strcmp(k, "detune") ? "c" : "");
+            if (!strcmp(k, "root") || !strcmp(k, "scale")) {       /* tell the user where it has no effect */
+                if (I->layout < LAY_HARM) snprintf(b + strlen(b), sizeof b - strlen(b), " (HARM/SET)");
+            } else if (!strcmp(k, "chordset") && I->layout != LAY_SET) snprintf(b + strlen(b), sizeof b - strlen(b), " (SET only)");
             bump_status(I, b);
         }
         return;
