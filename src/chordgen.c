@@ -2,29 +2,22 @@
  * ChordGen (module id "chordgen") - Schwung MIDI FX for Ableton Move, Movy drums pad layout.
  *
  * Pads (notes 36..67, note_of(row,col) = 36 + (row-1)*4 + (col%4) + 16*(col/4),
- * row 1 = bottom, col 0..7). Two 4x4 halves:
- *   LEFT  (cols 0-3): piano keyboard, one octave + C' (the piano layout's two keyboard rows
- *         folded into 4 columns; C = C3 + 12*octave):
- *     row 4: G#  A#  --  --        row 3: G   A   B   C'
- *     row 2: C#  D#  --  F#        row 1: C   D   E   F
- *     root/scale only colour the LEDs (root blue, in-scale grey, out-of-scale dim).
- *   RIGHT (cols 4-7):
- *     row 4: Maj   Min    Sus2   Sus4
- *     row 3: 7     Maj7   m7     mMaj7
- *     row 2: Dim   m7b5   Aug    Dim7
- *     row 1: Inv   Strum  Arp    BassDrop      (toggles)
- *
- * Param "layout" picks the pad layout: "SCALE" (above, v0.3) or "KEYBOARD" (the v0.2 ChordGen grid,
- * driving the same engine - voicing, perform modes, bass, bass drop all still apply):
- *   row 4: Dim Min Maj Sus | Inv- Inv+ Oct- Oct+     (qualities held; Inv/Oct step on press)
- *   row 3: 6   m7  M7  9   | Aug  add11 13  Strum    (extensions held; Aug = quality; Strum toggle)
- *   row 2: C#  D#  --  F#  | G#   A#   --   --       (black keys)
- *   row 1: C   D   E   F   | G    A    B    C'       (white keys, C = C3 + 12*octave; root/scale ignored)
+ * row 1 = bottom, col 0..7). Five pad layouts (param "layout": SCALE, KEYBOARD, HARMONIZER, CHORDSET, OCR),
+ * all driving the same engine (voicing, perform modes, bass, bass drop). In every layout the last column
+ * (col 7, top to bottom) is Strum, Arp, Bass Drop, Hold (red LEDs). Inversion = Move < > buttons, octave = Move +/-,
+ * root = step buttons 1-12.
+ * Layout "SCALE": LEFT (cols 0-3) = chromatic keyboard (C = C3 + 12*octave; root/scale only colour the LEDs),
+ *   RIGHT (cols 4-6) = 12 chord types (rows 4..2: Maj Min Sus2 / 7 Maj7 m7 / Dim m7b5 Aug), Sus4 / mMaj7 / Dim7 on row 1.
+ * Layout "KEYBOARD": piano keys on rows 1-2 (white keys row 1, black keys row 2), buttons held on top:
+ *   row 4: Dim Min Maj Sus | 5    Sus2 b9   Strum    (qualities held)
+ *   row 3: 6   m7  M7  9   | Aug  add11 13  Strum    (extensions held; Aug = quality)
  * Layout "HARMONIZER": every pad is a diatonic chord from root/scale. col = degree I..VII + I',
  *   row 1 = triad, 2 = 7th, 3 = sus2, 4 = sus4 (diatonic stacking follows the scale; sus fixed intervals).
  * Layout "CHORDSET": param chordset (pop|jazz|ambient|drama) = bank of 16 chords on the
  *   left half (row 2 stable, 3 movement, 4 colour, row 1 extras); right half repeats them one octave up. Row 1:
  *   4 extra chords per bank. Inversion = Move < > buttons. Root/scale transpose and re-colour the bank.
+ * Layout "OCR": like KEYBOARD (same keys, same last column) but only 8 buttons on top: row 4 cols 0-3 Dim Min Maj Sus,
+ *   row 3 cols 0-3 6 m7 M7 9 (Orchid-style: type + extensions held, key = root). Every other top pad is empty.
  * Switching layout releases every held note and clears held buttons.
  *
  * All MIDI leaves through one event queue; at most 16 messages are returned per call
@@ -50,10 +43,10 @@
 enum { R_NONE, R_KEY, R_CHORD, R_INV, R_STRUM, R_ARP, R_BDROP,
        R_PKEY, R_QUAL, R_EXT, R_INVM, R_INVP, R_OCTM, R_OCTP,
        R_DIA, R_SET, R_HOLD };      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
-enum { LAY_ESCALA, LAY_PIANO, LAY_HARM, LAY_SET, NLAY };
+enum { LAY_ESCALA, LAY_PIANO, LAY_HARM, LAY_SET, LAY_OCR, NLAY };   /* OCR: 8 type/extension pads + piano keys */
 enum { K_TRI, K_SEV, K_SUS2, K_SUS4, K_NINE, NKIND };   /* diatonic chord kinds */
-enum { Q_DIM, Q_MIN, Q_MAJ, Q_SUS, Q_AUG, NQ };
-enum { E_6, E_M7M, E_M7, E_9, E_11, E_13, NEXT };   /* E_M7M = minor 7th ("m7"), E_M7 = major 7th ("M7") */
+enum { Q_DIM, Q_MIN, Q_MAJ, Q_SUS, Q_AUG, Q_P5, Q_SUS2, NQ };   /* Q_P5 = power chord (no 3rd) */
+enum { E_6, E_M7M, E_M7, E_9, E_11, E_13, E_B9, NEXT };   /* E_M7M = minor 7th ("m7"), E_M7 = major 7th ("M7") */
 enum { M_OFF, M_STRUM, M_SLOP, M_ARP, M_PATTERN, M_HARP };
 
 typedef struct { int role, arg; } pad_t;
@@ -111,13 +104,17 @@ static void init_pads(void) {
         }
 #define SET(r, c, ro, a) g_pads[LAY_PIANO][note_of(r, c) - NOTE_BASE] = (pad_t){ ro, a }
     SET(4,0,R_QUAL,Q_DIM); SET(4,1,R_QUAL,Q_MIN); SET(4,2,R_QUAL,Q_MAJ); SET(4,3,R_QUAL,Q_SUS);
+    SET(4,4,R_QUAL,Q_P5); SET(4,5,R_QUAL,Q_SUS2); SET(4,6,R_EXT,E_B9);
     SET(3,0,R_EXT,E_6);    SET(3,1,R_EXT,E_M7M);  SET(3,2,R_EXT,E_M7);   SET(3,3,R_EXT,E_9);
-    SET(4,4,R_INVM,0); SET(4,5,R_INVP,0);
     SET(3,4,R_QUAL,Q_AUG); SET(3,5,R_EXT,E_11); SET(3,6,R_EXT,E_13); SET(3,7,R_STRUM,0);
     static const int white[8] = { 0, 2, 4, 5, 7, 9, 11, 12 };
     for (int c = 0; c < 8; c++) SET(1, c, R_PKEY, white[c]);
     SET(2,0,R_PKEY,1); SET(2,1,R_PKEY,3); SET(2,3,R_PKEY,6); SET(2,4,R_PKEY,8); SET(2,5,R_PKEY,10);
 #undef SET
+    /* OCR: same keys and last column as KEY, but only 8 buttons on top (row 4 cols 0-3: Dim Min Maj Sus; row 3 cols 0-3: 6 m7 M7 9) */
+    memcpy(g_pads[LAY_OCR], g_pads[LAY_PIANO], sizeof g_pads[LAY_OCR]);
+    for (int r = 3; r <= 4; r++)
+        for (int c = 4; c < 8; c++) g_pads[LAY_OCR][note_of(r, c) - NOTE_BASE] = (pad_t){ R_NONE, 0 };
     for (int r = 1; r <= 4; r++)
         for (int c = 0; c < 8; c++) {
             int pi = note_of(r, c) - NOTE_BASE;
@@ -127,13 +124,12 @@ static void init_pads(void) {
     for (int c = 0; c < 4; c++) g_pads[LAY_SET][note_of(1, c) - NOTE_BASE] = (pad_t){ R_SET, 12 + c };   /* row 1 left: extra slots 12-15 */
 #define PAD(l, r, c) g_pads[l][note_of(r, c) - NOTE_BASE]
     /* The last column is the same in every layout (top to bottom: Strum, Arp, Bass drop, Hold; red LEDs).
-     * What used to live there moves to the bottom row (escala, chordset) or the free pad next to it (piano);
+     * What used to live there moves to the bottom row (escala, chordset) (piano: the C' pad is gone, that pad stays empty);
      * the harmonizer drops its I' octave column. */
     for (int k = 0; k < 3; k++) {                       /* escala: Sus4 / mMaj7 / Dim7 (col 7, rows 4..2) -> row 1, cols 4..6 */
         PAD(LAY_ESCALA, 1, 4 + k) = PAD(LAY_ESCALA, 4 - k, 7);
         PAD(LAY_SET, 1, 4 + k) = PAD(LAY_SET, 4 - k, 7);   /* chordset: the octave-up copies of slots 3, 7, 11 */
     }
-    PAD(LAY_PIANO, 2, 6) = PAD(LAY_PIANO, 1, 7);        /* piano: C' next to the black keys */
     for (int l = 0; l < NLAY; l++) {
         PAD(l, 4, 7) = (pad_t){ R_STRUM, 0 }; PAD(l, 3, 7) = (pad_t){ R_ARP, 0 };
         PAD(l, 2, 7) = (pad_t){ R_BDROP, 0 }; PAD(l, 1, 7) = (pad_t){ R_HOLD, 0 };
@@ -163,6 +159,7 @@ typedef struct {
     int last_pad;                                                        /* pad pressed last (-1 = none yet) */
     int hold;                                                            /* chords keep sounding after the pad is released, until the next pad */
     uint8_t latched[NPADS];
+    int btn_up;                                  /* set while the current button event is a release */
     int focus;                                                           /* K4 ("mod") edits the last pressed of R_STRUM / R_ARP / R_BDROP / R_INV */
     int usb_chan;                                                       /* 0 = auto (keep the note's channel), 1..16 = force on USB */
     int usb_out;                                                        /* mirror generated notes to the host over USB (External Port) */
@@ -190,8 +187,8 @@ static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/
 static const char *const O_BASS[] = { "off", "unison", "-1 oct", "-2 oct" };
 static const char *const O_ROOT[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
 static const char *const O_SCALE[] = { "major", "minor", "dorian", "mixolydian", "harm minor" };
-static const char *const O_LAYOUT[] = { "SCL", "KEY", "HAR", "CHO" };            /* short names: shown on the Move screen */
-static const char *const N_LAYOUT[] = { "SCALE", "KEYBOARD", "HARMONIZER", "CHORDSET" };   /* long names: status line */
+static const char *const O_LAYOUT[] = { "SCL", "KEY", "HAR", "CHO", "OCR" };            /* short names: shown on the Move screen */
+static const char *const N_LAYOUT[] = { "SCALE", "KEYBOARD", "HARMONIZER", "CHORDSET", "OCR" };   /* long names: status line */
 static const char *const O_UCH[] = { "auto","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16" };
 static const char *const O_SET[] = { "pop", "jazz", "ambient", "drama" };
 #define F(f) offsetof(inst_t, f)
@@ -209,7 +206,7 @@ static const prm_t PRM[] = {      /* first 8 = knobs K1..K8 */
     { "inv_cycle", "Inv cycle",F(inv_cycle), 0, 3,   0,   NULL },
     { "vel_tilt",  "Vel tilt", F(vel_tilt),  -50, 50, 0,  NULL },
     { "bass_drop", "Bass drop",F(bass_drop), 0, 2,   0,   NULL },
-    { "layout",    "Layout",   F(layout),    0, 3,   0,   O_LAYOUT },
+    { "layout",    "Layout",   F(layout),    0, 4,   0,   O_LAYOUT },
     { "chordset",  "Chord set",F(chordset),  0, 3,   0,   O_SET },
     { "usb_out",   "USB Out",  F(usb_out),   0, 1,   0,   O_OFFON },
     { "usb_chan",  "USB Ch",   F(usb_chan),  0, 16,  0,   O_UCH },
@@ -337,11 +334,52 @@ static int in_scale(int scale, int root, int semi) {
 
 /* Piano layout (v0.2 rules): chord from the held quality/extension buttons. Returns the
  * number of intervals (1 = single note) and writes the name suffix. */
+/* OCR name: triad + extensions as typed ("m7", "M7+9"); 3 extensions = JAZZ, 4 = WTF (Orchid style). */
+static void ocr_name(const inst_t *I, const char *tri, char *sfx, int sl) {
+    static const char *const en[4] = { "6", "m7", "M7", "9" };
+    int idx[4] = { E_6, E_M7M, E_M7, E_9 }, n = 0;
+    char ex[24] = "";
+    for (int i = 0; i < 4; i++) if (I->e_held[idx[i]]) { n++; if (n <= 2) { if (ex[0]) strcat(ex, "+"); strcat(ex, en[i]); } }
+    if (n >= 4) snprintf(sfx, sl, "%s WTF", tri);
+    else if (n == 3) snprintf(sfx, sl, "%s JAZZ", tri);
+    else if (n) snprintf(sfx, sl, "%s %s", tri, ex);
+    else snprintf(sfx, sl, "%s", tri);
+}
+
+/* OCR "secret chords": two type buttons held at once. Returns the count or 0 when the pair is not a secret one. */
+static int ocr_secret(const inst_t *I, int *iv, char *sfx, int sl) {
+    int d = I->q_held[Q_DIM], mi = I->q_held[Q_MIN], ma = I->q_held[Q_MAJ], su = I->q_held[Q_SUS];
+    if (d + mi + ma + su != 2) return 0;
+    static const int b_su[] = { 0, 2, 5, 7 }, b_dm[] = { 0, 3, 6, 10 }, b_mm[] = { 0, 3, 4, 7 }, b_ds[] = { 0, 5, 6, 10, 21 };
+    const int *b; int n; const char *tri;
+    if (su && ma)      { b = b_su; n = 4; tri = "sus24"; }
+    else if (d && mi)  { b = b_dm; n = 4; tri = "m7b5"; }
+    else if (ma && mi) { b = b_mm; n = 4; tri = "m/M"; }
+    else if (d && su)  { b = b_ds; n = 5; tri = "alt"; }
+    else return 0;
+    int k = 0;
+    for (int i = 0; i < n; i++) iv[k++] = b[i];
+    int add[4] = { I->e_held[E_6] ? 9 : -1, I->e_held[E_M7M] ? 10 : -1, I->e_held[E_M7] ? 11 : -1, I->e_held[E_9] ? 14 : -1 };
+    if (add[2] >= 0) add[1] = -1;                         /* M7 wins over m7 */
+    for (int a = 0; a < 4; a++) {
+        if (add[a] < 0) continue;
+        int dup = 0;
+        for (int i = 0; i < k; i++) dup |= iv[i] == add[a];
+        if (add[a] == 11) for (int i = 0; i < k; i++) if (iv[i] == 10) { iv[i] = 11; dup = 1; }
+        if (!dup && k < MAXN - 2) iv[k++] = add[a];
+    }
+    ocr_name(I, tri, sfx, sl);
+    return k;
+}
+
 static int piano_chord(const inst_t *I, int *iv, char *sfx, int sl) {
+    if (I->layout == LAY_OCR) { int n = ocr_secret(I, iv, sfx, sl); if (n) return n; }
     int any_ext = 0;
     for (int e = 0; e < NEXT; e++) any_ext |= I->e_held[e];
-    int q = -1;                       /* priority Sus > Dim > Min > Aug > Maj */
-    if (I->q_held[Q_SUS]) q = Q_SUS;
+    int q = -1;                       /* priority Sus2 > Sus > 5 > Dim > Min > Aug > Maj */
+    if (I->q_held[Q_SUS2]) q = Q_SUS2;
+    else if (I->q_held[Q_SUS]) q = Q_SUS;
+    else if (I->q_held[Q_P5]) q = Q_P5;
     else if (I->q_held[Q_DIM]) q = Q_DIM;
     else if (I->q_held[Q_MIN]) q = Q_MIN;
     else if (I->q_held[Q_AUG]) q = Q_AUG;
@@ -352,7 +390,7 @@ static int piano_chord(const inst_t *I, int *iv, char *sfx, int sl) {
     if (q < 0) return 1;
 
     int e6 = I->e_held[E_6], m7 = I->e_held[E_M7M], M7 = I->e_held[E_M7], e9 = I->e_held[E_9];
-    int e11 = I->e_held[E_11], e13 = I->e_held[E_13];
+    int e11 = I->e_held[E_11], e13 = I->e_held[E_13], b9 = I->e_held[E_B9];
     if (M7) m7 = 0;                                       /* M7 wins over m7 */
     int sev = M7 || m7;
     int third, fifth;
@@ -360,21 +398,24 @@ static int piano_chord(const inst_t *I, int *iv, char *sfx, int sl) {
     case Q_DIM: third = 3; fifth = 6; break;
     case Q_MIN: third = 3; fifth = 7; break;
     case Q_SUS: third = 5; fifth = 7; break;
+    case Q_SUS2: third = 2; fifth = 7; break;
+    case Q_P5: third = -1; fifth = 7; break;
     case Q_AUG: third = 4; fifth = 8; break;
     default:    third = 4; fifth = 7; break;
     }
     int n = 0;
     iv[n++] = 0;
     int sus2 = (q == Q_SUS && e9 && !sev);               /* Sus+9 = sus2 (4th replaced) */
-    iv[n++] = sus2 ? 2 : third;
+    if (third >= 0) iv[n++] = sus2 ? 2 : third;
     iv[n++] = fifth;
-    int dim7 = (q == Q_DIM && e6 && !sev);
+    int dim7 = (q == Q_DIM && e6 && !sev) || (I->layout == LAY_OCR && q == Q_DIM && m7 && !M7);   /* OCR: Dim + m7 = dim7 */
     int add6 = e6 && !dim7;
     if (dim7)                  iv[n++] = 9;
     else if (q == Q_DIM && m7) iv[n++] = 10;              /* half diminished */
     else if (sev)              iv[n++] = M7 ? 11 : 10;
     if (add6)                  iv[n++] = 9;
     if (e9 && !sus2)           iv[n++] = 14;
+    if (b9)                    iv[n++] = 13;
     if (e11)                   iv[n++] = 17;
     if (e13)                   iv[n++] = 21;
 
@@ -411,6 +452,18 @@ static int piano_chord(const inst_t *I, int *iv, char *sfx, int sl) {
         else          snprintf(nm, sizeof nm, "sus4");
         add6 = 0;
         break;
+    case Q_SUS2:
+        if (M7)       snprintf(nm, sizeof nm, "%s", e9 ? "maj9sus2" : "maj7sus2");
+        else if (m7)  snprintf(nm, sizeof nm, "%s", e9 ? "9sus2" : "7sus2");
+        else          snprintf(nm, sizeof nm, "%s", e6 ? "6sus2" : e9 ? "sus2add9" : "sus2");
+        add6 = 0;
+        break;
+    case Q_P5:
+        if (M7)       snprintf(nm, sizeof nm, "5maj7");
+        else if (m7)  snprintf(nm, sizeof nm, "57");
+        else          snprintf(nm, sizeof nm, "5");
+        add6 = add6 && sev;
+        break;
     default: /* aug */
         if (M7)       snprintf(nm, sizeof nm, "maj7#5");
         else if (m7)  snprintf(nm, sizeof nm, "aug7");
@@ -421,9 +474,11 @@ static int piano_chord(const inst_t *I, int *iv, char *sfx, int sl) {
         break;
     }
     if (add6) strncat(nm, "add6", sizeof nm - strlen(nm) - 1);
+    if (b9) strncat(nm, sev ? "b9" : "addb9", sizeof nm - strlen(nm) - 1);
     if (e11) strncat(nm, "add11", sizeof nm - strlen(nm) - 1);
     if (e13) strncat(nm, sev ? "(13)" : "add13", sizeof nm - strlen(nm) - 1);
     snprintf(sfx, sl, "%s", nm);
+    if (I->layout == LAY_OCR) ocr_name(I, q == Q_DIM ? "dim" : q == Q_MIN ? "m" : q == Q_SUS ? "sus" : "", sfx, sl);
     return n;
 }
 
@@ -456,7 +511,7 @@ static int dia_chord(const inst_t *I, int up, int deg, int kind, int *m, int *ro
 static int active_chord(const inst_t *I) { return I->nstack ? I->stack[I->nstack - 1] : -1; }
 
 static void key_build(inst_t *I, key_t_ *K) {
-    int piano = I->layout == LAY_PIANO, dia = I->layout >= LAY_HARM;
+    int piano = I->layout == LAY_PIANO || I->layout == LAY_OCR, dia = I->layout == LAY_HARM || I->layout == LAY_SET;
     int root = fold(KEY_BASE + 12 * I->octave + K->deg);          /* deg = semitone 0..12, both layouts */
     int m[MAXN], n, ch;
     memset(K->note, 0, sizeof K->note); memset(K->sounded, 0, sizeof K->sounded);
@@ -626,6 +681,12 @@ static void revoice_held(inst_t *I) {
     for (int p = 0; p < NPADS; p++) if (I->ky[p].active) key_revoice(I, p);
 }
 
+/* Chord / quality / extension buttons only change keys still physically held: a latched (Hold) chord keeps its notes. */
+static void revoice_live(inst_t *I) {
+    if (I->hold && I->btn_up) return;                /* Hold: letting go of a button keeps the chord that is sounding */
+    for (int p = 0; p < NPADS; p++) if (I->ky[p].active && !I->latched[p]) key_revoice(I, p);
+}
+
 static void set_mode(inst_t *I, int m);
 static void set_one(inst_t *I, const char *k, const char *v, int notify);
 /* Shared by the pads and the Move's own buttons (step row / arrows, Movy ui module-feedback). */
@@ -732,14 +793,15 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
         else key_release(I, pad);
         break;
     case R_CHORD:
+        I->btn_up = !down;
         stack_remove(I, d.arg);
         if (down && I->nstack < 12) I->stack[I->nstack++] = d.arg;
-        revoice_held(I);
+        revoice_live(I);
         break;
     case R_INV:   if (down) toggle_role(I, R_INV); break;
     case R_STRUM: case R_ARP: case R_BDROP: case R_HOLD: if (down) toggle_role(I, d.role); break;
-    case R_QUAL:  I->q_held[d.arg] = down; revoice_held(I); break;
-    case R_EXT:   I->e_held[d.arg] = down; revoice_held(I); break;
+    case R_QUAL:  I->q_held[d.arg] = down; I->btn_up = !down; revoice_live(I); break;
+    case R_EXT:   I->e_held[d.arg] = down; I->btn_up = !down; revoice_live(I); break;
     case R_INVM: case R_INVP:
         if (down) {
             I->focus = R_INV;
@@ -817,7 +879,7 @@ static void set_one(inst_t *I, const char *k, const char *v, int notify) {
             } else if (p->opts) snprintf(b, sizeof b, "%s: %s", p->label, p->opts[nv - p->lo]);
             else snprintf(b, sizeof b, "%s: %d%s", p->label, nv, "");
             if (!strcmp(k, "root") || !strcmp(k, "scale")) {       /* tell the user where it has no effect */
-                if (I->layout < LAY_HARM) snprintf(b + strlen(b), sizeof b - strlen(b), " (HAR/CHO)");
+                if (I->layout != LAY_HARM && I->layout != LAY_SET) snprintf(b + strlen(b), sizeof b - strlen(b), " (HAR/CHO)");
             } else if (!strcmp(k, "chordset") && I->layout != LAY_SET) snprintf(b + strlen(b), sizeof b - strlen(b), " (CHO only)");
             bump_status(I, b);
         }
@@ -925,8 +987,8 @@ static int pad_color(const inst_t *I, int pad) {
         return deg % 7 == 0 && kind <= K_SEV ? L_ROYAL_BLUE : kc[kind];
     }
     case R_QUAL: {
-        static const int br[NQ] = { L_PINK, L_BLUE, L_YELLOW, L_LIME, L_ORANGE };
-        static const int di[NQ] = { 115, 99, 77, 81, 72 };
+        static const int br[NQ] = { L_PINK, L_BLUE, L_YELLOW, L_LIME, L_ORANGE, L_WHITE, L_LIME };
+        static const int di[NQ] = { 115, 99, 77, 81, 72, 118, 81 };
         return I->q_held[d.arg] ? br[d.arg] : di[d.arg];
     }
     case R_EXT:   return I->e_held[d.arg] ? L_CYAN : 92;

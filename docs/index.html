@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChordGen for Ableton Move</title>
-<meta name="description" content="A chord engine MIDI FX for Movy on the Ableton Move: four pad layouts, strum, arp, harp, bass, and USB MIDI out to Ableton Live.">
+<meta name="description" content="A chord engine MIDI FX for Movy on the Ableton Move: five pad layouts, strum, arp, harp, bass, and USB MIDI out to Ableton Live.">
 <style>
 :root{--bg:#14161a;--panel:#1c1f25;--line:#2a2e36;--fg:#eceef2;--dim:#9aa1ae;--acc:#ffd640;--blue:#5a96ff}
 @media (prefers-color-scheme:light){:root{--bg:#f6f6f3;--panel:#fff;--line:#e2e2dc;--fg:#16181d;--dim:#5d6470;--acc:#b98a00;--blue:#2a63d6}}
@@ -49,17 +49,30 @@ a{color:var(--blue)}
 <header>
   <div class="tag">MIDI FX &middot; Movy &middot; Ableton Move</div>
   <h1>ChordGen</h1>
-  <p class="lead">Play full chords from a single pad. Four pad layouts, strum, arp and harp, bass voices, and the notes it generates can be recorded straight into Ableton Live over USB.</p>
+  <p class="lead">Play full chords from a single pad. Five pad layouts, strum, arp and harp, bass voices, and the notes it generates can be recorded straight into Ableton Live over USB.</p>
 </header>
 
 <h2 style="margin-top:8px">Layouts</h2>
-<p>Four pad layouts, switched with the LAY knob. The top row on the right is always Strum, Arp, Bass Drop and Hold.</p>
+<p>Five pad layouts, switched with the LAY knob. The top row on the right is always Strum, Arp, Bass Drop and Hold.</p>
 <div class="layouts">
   <figure><img src="img/layout-escala.png" alt="Escala layout"><b>SCL &middot; Scale</b><span>Chromatic keyboard on the left, chord pads on the right.</span></figure>
   <figure><img src="img/layout-piano.png" alt="Piano layout"><b>KEY &middot; Piano</b><span>Piano keys plus quality and extension buttons.</span></figure>
+  <figure><img src="img/layout-ocr.png" alt="OCR layout"><b>OCR &middot; Orchid-style</b><span>Piano keys plus 8 buttons: Dim Min Maj Sus and 6 m7 M7 9. Hold two types for secret chords: Sus+Maj, Dim+Min, Maj+Min, Dim+Sus. Dim+m7 = dim7, Maj+m7 = dominant 7. The screen shows the triad and held extensions (three = JAZZ, four = WTF).</span></figure>
   <figure><img src="img/layout-harmonizer.png" alt="Harmonizer layout"><b>HAR &middot; Harmonizer</b><span>Every pad is a chord of the scale: triad, seventh, sus2, sus4.</span></figure>
-  <figure><img src="img/layout-chordset-pop.png" alt="Chord set layout"><b>CHO &middot; Chord set</b><span>12 ready-made chords per bank, repeated an octave up.</span></figure>
+  <figure><img src="img/layout-chordset-pop.png" alt="Chord set layout"><b>CHO &middot; Chord set</b><span>12 ready-made chords per bank (plus 4 extras on the bottom row), repeated an octave up.</span></figure>
 </div>
+
+<h2>Pad colors</h2>
+<p>A pad is brighter when it is active or sounding, and dimmer at rest. A sounding chord or key pad is white.</p>
+<div class="panel"><table>
+<tr><th>Layout</th><th>Colors</th></tr>
+<tr><td>All</td><td>The last column (Strum, Arp, Bass Drop, Hold, top to bottom) is red: bright when on, dark when off</td></tr>
+<tr><td>SCL</td><td>Root note royal blue, notes in the scale light grey, notes outside it dark grey. Chord pads in groups of four (yellow, cyan, pink when pressed)</td></tr>
+<tr><td>KEY</td><td>Piano keys light grey. Dim, min, maj, sus, aug are pink, blue, yellow, lime, orange when held. Extensions cyan when held, teal at rest. Inversion pads bright yellow when that direction does something</td></tr>
+<tr><td>OCR</td><td>Same as KEY for the keys, the four types and the extensions. Unused pads are off</td></tr>
+<tr><td>HAR</td><td>Column = degree I to VII, row = chord type (triad, seventh, sus2, sus4), one color per type. The tonic triad and seventh are royal blue</td></tr>
+<tr><td>CHO</td><td>Same colors per chord type as HAR, one pad per slot of the chord set</td></tr>
+</table></div>
 
 <h2>Screens</h2>
 <p>Select ChordGen as MIDI FX on a Movy track, press the jog to enter it, turn the jog to switch page.</p>
@@ -72,7 +85,7 @@ a{color:var(--blue)}
 <p>Eight knobs, K1 to K8.</p>
 <div class="panel"><table>
 <tr><th>Knob</th><th>Name</th><th>What it does</th></tr>
-<tr><td>LAY</td><td>Layout</td><td>What the pads do: SCL (scale keyboard), KEY (piano), HAR (harmonizer), CHO (chord set)</td></tr>
+<tr><td>LAY</td><td>Layout</td><td>What the pads do: SCL (scale keyboard), KEY (piano), HAR (harmonizer), CHO (chord set), OCR (Orchid-style)</td></tr>
 <tr><td>SCL</td><td>Scale</td><td>MAJ, MIN, DOR, MIX, HMIN. Drives the chords in HAR and CHO</td></tr>
 <tr><td>SET</td><td>Chord set</td><td>Bank of 12 chords for CHO: pop, jazz, ambient, drama</td></tr>
 <tr><td>VOI</td><td>Voicing</td><td>root, inv1, inv2, open, drop2, spread</td></tr>
@@ -129,7 +142,7 @@ a{color:var(--blue)}
 <pre>make arm
 tar -xzf build/chordgen-module.tar.gz
 scp -r chordgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/</pre>
-<p>Then load ChordGen as MIDI FX on a Movy track. Needs Movy with <code>ui-module-leds-v14</code>.</p>
+<p>Then load ChordGen as MIDI FX on a Movy track. Needs Movy with <code>ui-module-leds-v14</code>. A plain Schwung package (<code>chordgen-schwung</code>, no pad layout) is built from the same source.</p>
 
 <footer>ChordGen &middot; <a href="https://github.com/rogerbacardit/movy-chordgen">GitHub</a></footer>
 </main>

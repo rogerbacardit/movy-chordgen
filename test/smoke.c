@@ -222,8 +222,8 @@ int main(int argc, char **argv) {
 
     /* Move buttons: step 1-12 = root, Left/Right arrows = octave (all layouts) */
     {
-        const char *lay[4] = { "SCL", "KEY", "HAR", "CHO" };
-        for (int l = 0; l < 4; l++) {
+        const char *lay[5] = { "SCL", "KEY", "HAR", "CHO", "OCR" };
+        for (int l = 0; l < 5; l++) {
             sp("layout", lay[l]); sp("mode", "off"); sp("octave", "0"); sp("bass_drop", "0"); sp("inv_cycle", "0");
             sp("octave_step", "1"); CHECK(!strcmp(gp("octave"), "1"), "%s: + button = oct+1", lay[l]);
             CHECK(strstr(gp("status_text"), ":Octave: 1"), "%s: octave status", lay[l]);
@@ -281,7 +281,7 @@ int main(int argc, char **argv) {
       #define PK(r, c) note_of(r, c)
       { int e[] = { 48 }; expect("piano C single", PK(1,0), e, 1); }
       { int e[] = { 49 }; expect("piano C#", PK(2,0), e, 1); }
-      { int e[] = { 60 }; expect("piano C'", PK(2,6), e, 1); }
+      on(PK(2,6)); CHECK(N == 0, "C' pad removed"); off(PK(2,6));
       { int e[] = { 58 }; expect("piano A#", PK(2,5), e, 1); }
       on(PK(2,2)); CHECK(N == 0, "unused pad silent"); off(PK(2,2));
       on(PK(4,1)); { int e[] = { 48, 51, 55 }; expect("piano Cm", PK(1,0), e, 3); }
@@ -295,10 +295,13 @@ int main(int argc, char **argv) {
       on(PK(3,2)); on(PK(3,3)); { int e[] = { 48, 52, 55, 59, 62 }; expect("piano Cmaj9", PK(1,0), e, 5); } off(PK(3,3)); off(PK(3,2));
       on(PK(3,5)); on(PK(3,6)); { int e[] = { 48, 52, 55, 65, 69 }; expect("piano add11add13", PK(1,0), e, 5); } off(PK(3,6)); off(PK(3,5));
       /* Inv+/Inv-/Oct+/Oct- pads, engine params still apply */
-      on(PK(4,2)); on(PK(4,5)); off(PK(4,5)); CHECK(!strcmp(gp("inv_cycle"), "1"), "Inv+");
+      on(PK(4,2)); sp("step_bank", "1"); CHECK(!strcmp(gp("inv_cycle"), "1"), "Inv+");
       { int e[] = { 52, 55, 60 }; expect("piano inv1", PK(1,0), e, 3); }
-      on(PK(4,4)); off(PK(4,4)); on(PK(4,4)); off(PK(4,4)); CHECK(!strcmp(gp("inv_cycle"), "0"), "Inv- clamps at 0");
-      on(PK(4,6)); CHECK(N == 0, "old Oct pad is unused"); off(PK(4,6)); CHECK(!strcmp(gp("octave"), "0"), "Oct+ pad removed");
+      sp("step_bank", "-1"); sp("step_bank", "-1"); CHECK(!strcmp(gp("inv_cycle"), "0"), "Inv- clamps at 0");
+      on(PK(4,4)); { int e[] = { 48, 55 }; expect("piano C5 power", PK(1,0), e, 2); } off(PK(4,4));
+      on(PK(4,5)); { int e[] = { 48, 50, 55 }; expect("piano Csus2 pad", PK(1,0), e, 3); } off(PK(4,5));
+      on(PK(3,1)); on(PK(4,6)); { int e[] = { 48, 52, 55, 58, 61 }; expect("piano C7b9", PK(1,0), e, 5); } off(PK(4,6)); off(PK(3,1));
+      CHECK(!strcmp(gp("octave"), "0"), "octave untouched");
       sp("octave_step", "1"); CHECK(!strcmp(gp("octave"), "1"), "Oct+ button");
       { int e[] = { 60, 64, 67 }; expect("piano oct+1", PK(1,0), e, 3); }
       sp("octave_step", "-1"); CHECK(!strcmp(gp("octave"), "0"), "Oct- button");

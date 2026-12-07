@@ -16,7 +16,7 @@ class C:
     def save(s,p): 
         w,h=s.im.size; s.im.resize((w//SS,h//SS),Image.LANCZOS).save(p)
 def _kn(scl): return ["LAY: layout","SCL: scale\n(%s)"%scl,"SET: chord bank\n(chordset)","VOI: voicing","PERF: mode\n(strum/arp/harp...)","RATE\n(arp/pattern)","MOD: last pressed\nStrum/Arp/BDrop/Inv","TILT\n(velocity slope)"]
-KNOBN={"escala":_kn("LED colours"),"piano":_kn("ignored"),"harmonizer":_kn("chord quality"),"chordset":_kn("character")}
+KNOBN={"escala":_kn("LED colours"),"piano":_kn("ignored"),"ocr":_kn("ignored"),"harmonizer":_kn("chord quality"),"chordset":_kn("character")}
 KNOBN["chordset-jazz"]=KNOBN["chordset"]
 GRN=(70,200,90); PUR=(150,90,220); YEL=(255,214,64); BLU=(90,150,255)
 RED=(215,40,40)
@@ -38,9 +38,8 @@ for (r,c),(nm,iv) in {(4,0):("Dim","0 3 6"),(4,1):("Min","0 3 7"),(4,2):("Maj","
     PIANO[(r,c)]=(QC[nm],nm,iv,BLK)
 for (r,c),(nm,iv) in {(3,0):("6","+9"),(3,1):("m7","+10"),(3,2):("M7","+11"),(3,3):("9","+14"),(3,5):("add11","+17"),(3,6):("13","+21")}.items():
     PIANO[(r,c)]=(EXTC,nm,iv,BLK)
-PIANO[(4,4)]=(INVC,"Inv-","inv -1",BLK); PIANO[(4,5)]=(INVC,"Inv+","inv +1",BLK)
+PIANO[(4,4)]=(OFFP,"--","",(150,150,155)); PIANO[(4,5)]=(OFFP,"--","",(150,150,155))
 PIANO[(4,6)]=(OFFP,"--","",(150,150,155)); PIANO[(4,7)]=(OFFP,"--","",(150,150,155))
-PIANO[(2,6)]=(KEYF,"C'","C4",BLK)
 for c,(nm,pn) in enumerate([("C","C3"),("D","D3"),("E","E3"),("F","F3"),("G","G3"),("A","A3"),("B","B3"),("C'","C4")]):
     PIANO[(1,c)]=(KEYF,nm,pn,BLK)
 for c,(nm,pn) in {0:("C#","C#3"),1:("D#","D#3"),3:("F#","F#3"),4:("G#","G#3"),5:("A#","A#3")}.items():
@@ -88,7 +87,10 @@ def setdict(rows):
     for k in range(3): D[(1,4+k)]=D[(2+k,7)]               # octave-up copies of slots 3, 7, 11 moved to row 1
     return D
 SETS={n:setdict(r) for n,r in BANKS}
-LAYS={"piano":PIANO,"harmonizer":HARM,"chordset":SETS["pop"],"chordset-jazz":SETS["jazz"]}
+OCR=dict(PIANO)       # OCR: KEY keys + last column, only 8 buttons on top (Dim Min Maj Sus / 6 m7 M7 9)
+for rc in ((3,4),(3,5),(3,6),(4,4),(4,5),(4,6),(4,7)): OCR[rc]=(OFFP,"--","",(150,150,155))
+for rc,(nm,iv) in {(3,1):("m7","+10")}.items(): OCR[rc]=(EXTC,nm,iv,BLK)
+LAYS={"piano":PIANO,"ocr":OCR,"harmonizer":HARM,"chordset":SETS["pop"],"chordset-jazz":SETS["jazz"]}
 def body(c,ox,oy,full=True):
     p=lambda x,y:P(x,y,ox,oy)
     x0,y0=p(208,139); x1,y1=p(960,490)
@@ -152,7 +154,7 @@ def move(c,ox,oy,pads=True,k_labels=True,layout='escala'):
                 if col==7:
                     fill=RED; a1,b1=LASTCOL[r]; tc=WTXT
                 elif layout in LAYS:
-                    fill,a1,b1,tc=LAYS[layout][(r,col)]
+                    fill,a1,b1,tc=LAYS[layout].get((r,col),(OFFP,"--","",(150,150,155)))
                 elif col<4:
                     nm=LEFT.get((r,col))
                     if nm is None: fill,a1,b1,tc=OFFP,"--","",(150,150,155)
@@ -221,6 +223,23 @@ sw(ox+1010,ly+34,RED,"Last column (red): Strum, Arp, Bass Drop, Hold")
 sw(ox+1010,ly+68,OFFP,"--: unused pad (LED off)",(80,80,84))
 c.t((ox,ly+110),"No quality held = single note; extension alone = Maj. Sus+9 = sus2, Dim+6 = dim7, M7 wins over m7. Root/scale ignored. Small number = pad MIDI note.",F(A,15),DIM,"lm")
 c.save(OUT+"layout-piano.png")
+# ---------- image 1b2: OCR layout
+W,H=1860,1170
+c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"OCR\" (Orchid-style, v0.18)",F(AB,30))
+c.t((W/2,68),"Layout traced from Ableton's product photo; labels from chordgen source. Pad notes 36-67, row 1 = bottom.",F(A,17),DIM)
+ox,oy=100,140
+move(c,ox,oy,layout='ocr')
+p=lambda x,y:P(x,y,ox,oy)
+by=p(208,490)[1]+30; ly=by+30
+sw(ox,ly,KEYF,"Rows 1-2: piano keys C3-C4 (root of the chord)")
+sw(ox,ly+34,QC["Maj"],"Row 4, hold: Dim Min Maj Sus (the chord type)")
+sw(ox,ly+68,EXTC,"Row 3, hold, combine: 6 m7 M7 9 (extensions)")
+sw(ox+800,ly,RED,"Last column (red): Strum, Arp, Bass Drop, Hold")
+sw(ox+800,ly+34,OFFP,"--: unused pad (LED off)",(80,80,84))
+sw(ox+800,ly+68,QC["Min"],"Secret chords: hold two types (see below)")
+c.t((ox,ly+110),"Maj+M7 = maj7, Min+m7 = m7, Min+M7 = mMaj7, Sus+m7 = 7sus4, Dim+m7 = dim7, Maj+m7 = dominant 7. Extension alone = Maj. Screen: triad + held extensions, 3 = JAZZ, 4 = WTF.",F(A,15),DIM,"lm")
+c.t((ox,ly+134),"Secret chords: Sus+Maj = sus2+sus4, Dim+Min = half-diminished, Maj+Min = hybrid (minor + major third), Dim+Sus = altered 11th/13th. Extensions stack on top.",F(A,15),DIM,"lm")
+c.save(OUT+"layout-ocr.png")
 # ---------- image 1c: harmonizer layout
 W,H=1860,1130
 c=C(W,H); c.t((W/2,36),"ChordGen on the Ableton Move - layout \"harmonizer\" (v0.14)",F(AB,30))

@@ -2,7 +2,7 @@
 
 **Illustrated page: https://rogerbacardit.github.io/movy-chordgen/**
 
-Chord engine **MIDI FX** for [Movy](https://github.com/rogerbacardit/movy-brain) on the Ableton Move. Play full chords from one pad, with four pad layouts, strum / arp / harp, bass voices, and USB MIDI out to Ableton Live.
+Chord engine **MIDI FX** for [Movy](https://github.com/rogerbacardit/movy-brain) on the Ableton Move. Play full chords from one pad, with five pad layouts, strum / arp / harp, bass voices, and USB MIDI out to Ableton Live.
 
 ## Layouts
 
@@ -20,9 +20,46 @@ The last column is always Strum, Arp, Bass Drop and Hold.
 
 <img src="docs/img/layout-harmonizer.png">
 
-**CHO: Chord set.** 12 ready-made chords per bank, repeated an octave up.
+**CHO: Chord set.** 12 ready-made chords per bank (plus 4 extras on the bottom row), repeated an octave up.
 
 <img src="docs/img/layout-chordset-pop.png">
+
+**OCR: Orchid-style.** Same piano keys and last column as KEY, but only 8 buttons on top: Dim / Min / Maj / Sus (row 4) and 6 / m7 / M7 / 9 (row 3), the first four pads of each row. Hold a type and extensions, press a key. The other top pads are empty.
+
+<img src="docs/img/layout-ocr.png">
+
+| Hold | Chord |
+|---|---|
+| Maj + M7 | maj7 |
+| Min + m7 | m7 |
+| Min + M7 | mMaj7 |
+| Sus + m7 | 7sus4 |
+| Dim + m7 | dim7 |
+| Maj + m7 | dominant 7 |
+
+An extension alone plays as Maj. The screen shows the triad plus the extensions you hold (`Cm m7`, `C M7+9`); three extensions read `JAZZ`, four read `WTF`.
+
+**Secret chords:** hold two types together.
+
+| Hold | Chord |
+|---|---|
+| Sus + Maj | sus2 + sus4 together |
+| Dim + Min | half-diminished |
+| Maj + Min | hybrid (minor and major third) |
+| Dim + Sus | altered, with 11th and 13th |
+
+Extensions still stack on top of a secret chord. Other pairs, or three types, play the highest-priority type only.
+
+## Pad colors
+
+A pad is brighter when it is active or sounding, and dimmer at rest. A sounding chord or key pad is white.
+
+- **All layouts:** the last column (Strum, Arp, Bass Drop, Hold, top to bottom) is always red: bright when the function is on, dark when off.
+- **SCL:** on the left, the root note is royal blue, notes in the scale are light grey and notes outside it are dark grey. Chord pads on the right are colored in groups of four (yellow, cyan, pink when pressed, dimmer tones at rest).
+- **KEY:** piano keys are light grey (black keys are lit too). Quality buttons dim, min, maj, sus, aug are pink, blue, yellow, lime, orange while held and dark tones at rest. Extension buttons are cyan while held and teal at rest. Inversion -/+ pads are bright yellow when that direction does something, off otherwise.
+- **OCR:** same colors as KEY for the keys, the four types and the extensions; unused pads are off.
+- **HAR:** column = degree I to VII, row = chord type (bottom to top: triad, seventh, sus2, sus4). Each chord type has its own color at rest. The tonic (degree I) triad and seventh are royal blue.
+- **CHO:** same colors per chord type as HAR, but each pad is a slot of the selected chord set.
 
 ## Screens
 
@@ -36,7 +73,7 @@ Select ChordGen as MIDI FX on a Movy track, press the jog to enter it, turn the 
 
 | Knob | Name | What it does |
 |---|---|---|
-| LAY | Layout | What the pads do: SCL, KEY, HAR, CHO |
+| LAY | Layout | What the pads do: SCL, KEY, HAR, CHO, OCR |
 | SCL | Scale | MAJ, MIN, DOR, MIX, HMIN. Drives the chords in HAR and CHO |
 | SET | Chord set | Bank of 12 chords for CHO: pop, jazz, ambient, drama |
 | VOI | Voicing | root, inv1, inv2, open, drop2, spread |
@@ -126,4 +163,4 @@ For a track without ChordGen, use the separate **USB Out** MIDI FX (module `usbo
 
 Then load ChordGen as MIDI FX on a Movy track. Needs Movy with `ui-module-leds-v14`. A plain Schwung package (`chordgen-schwung`, no pad layout) is built from the same source: `make test` builds both.
 
-Current version: 0.17.1. Full history of the module is in git.
+Current version: 0.18.0. Full history of the module is in git.
