@@ -6,7 +6,7 @@ Chord engine **MIDI FX** for [Movy](https://github.com/rogerbacardit/movy-brain)
 
 ## Layouts
 
-The last column is always Strum, Arp, Bass Drop and Hold.
+The last column is always Strum, Arp, Mode and Hold. The Mode pad steps through off, strum, slop, arp, pattern and harp (it lights for slop, pattern and harp). Bass Drop is now a menu parameter.
 
 **SCL: Scale.** Chromatic keyboard on the left, chord pads on the right.
 
@@ -24,7 +24,7 @@ The last column is always Strum, Arp, Bass Drop and Hold.
 
 <img src="docs/img/layout-chordset-pop.png">
 
-**OCR: Orchid-style.** Same piano keys and last column as KEY, but only 8 buttons on top: Dim / Min / Maj / Sus (row 4) and 6 / m7 / M7 / 9 (row 3), the first four pads of each row. Hold a type and extensions, press a key. The block of four pads in rows 4 and 3, columns 6 and 7, picks the inversion directly: Normal and Inv 1 on the top row, Inv 2 and Inv 3 below (the lit one is the current inversion).
+**OCR: Orchid-style.** Same piano keys and last column as KEY, but only 8 buttons on top: Dim / Min / Maj / Sus (row 4) and 6 / m7 / M7 / 9 (row 3), the first four pads of each row. Hold a type and extensions, press a key. The block of four pads in rows 4 and 3, columns 6 and 7, picks the inversion directly: Normal and Inv 1 on the top row, Inv 2 and Inv 3 below (the lit one is the current inversion). CHO has the same four pads. In SCL the three free black-key spots (row 4 columns 3 and 4, row 2 column 3) are Inv 1, 2 and 3; press the lit one again to go back to Normal.
 
 <img src="docs/img/layout-ocr.png">
 
@@ -54,7 +54,7 @@ Extensions still stack on top of a secret chord. Other pairs, or three types, pl
 
 A pad is brighter when it is active or sounding, and dimmer at rest. A sounding chord or key pad is white.
 
-- **All layouts:** the last column (Strum, Arp, Bass Drop, Hold, top to bottom) is always red: bright when the function is on, dark when off.
+- **All layouts:** the last column (Strum, Arp, Mode, Hold, top to bottom) is always red: bright when the function is on, dark when off.
 - **SCL:** on the left, the root note is royal blue, notes in the scale are light grey and notes outside it are dark grey. Chord pads on the right are colored in groups of four (yellow, cyan, pink when pressed, dimmer tones at rest).
 - **KEY:** piano keys are light grey (black keys are lit too). Quality buttons dim, min, maj, sus, aug are pink, blue, yellow, lime, orange while held and dark tones at rest. Extension buttons are cyan while held and teal at rest. Inversion -/+ pads are bright yellow when that direction does something, off otherwise.
 - **OCR:** same colors as KEY for the keys, the four types and the extensions; unused pads are off.
@@ -163,4 +163,4 @@ For a track without ChordGen, use the separate **USB Out** MIDI FX (module `usbo
 
 Then load ChordGen as MIDI FX on a Movy track. Needs Movy with `ui-module-leds-v14`. A plain Schwung package (`chordgen-schwung`, no pad layout) is built from the same source: `make test` builds both.
 
-Current version: 0.19.0 (idle safety net: once ChordGen has been silent for 0.4 s it sends All Notes Off on the channels it used, so a note-off lost downstream can no longer hang until a reboot). Full history of the module is in git.
+Current version: 0.20.0 (idle safety net: once ChordGen has been silent for 0.4 s it sends All Notes Off on the channels it used, so a note-off lost downstream can no longer hang until a reboot). Full history of the module is in git.

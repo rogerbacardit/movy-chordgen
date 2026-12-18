@@ -42,7 +42,7 @@
 
 enum { R_NONE, R_KEY, R_CHORD, R_INV, R_STRUM, R_ARP, R_BDROP,
        R_PKEY, R_QUAL, R_EXT, R_INVM, R_INVP, R_OCTM, R_OCTP,
-       R_DIA, R_SET, R_HOLD, R_INVN };      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
+       R_DIA, R_SET, R_HOLD, R_INVN, R_MODEN };   /* R_INVN: direct inversion pad (arg 0-3, +4 = press again to go back to 0); R_MODEN: next perform mode */      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
 enum { LAY_ESCALA, LAY_PIANO, LAY_HARM, LAY_SET, LAY_OCR, NLAY };   /* OCR: 8 type/extension pads + piano keys */
 enum { K_TRI, K_SEV, K_SUS2, K_SUS4, K_NINE, NKIND };   /* diatonic chord kinds */
 enum { Q_DIM, Q_MIN, Q_MAJ, Q_SUS, Q_AUG, Q_P5, Q_SUS2, NQ };   /* Q_P5 = power chord (no 3rd) */
@@ -134,8 +134,13 @@ static void init_pads(void) {
     }
     for (int l = 0; l < NLAY; l++) {
         PAD(l, 4, 7) = (pad_t){ R_STRUM, 0 }; PAD(l, 3, 7) = (pad_t){ R_ARP, 0 };
-        PAD(l, 2, 7) = (pad_t){ R_BDROP, 0 }; PAD(l, 1, 7) = (pad_t){ R_HOLD, 0 };
+        PAD(l, 2, 7) = (pad_t){ R_MODEN, 0 }; PAD(l, 1, 7) = (pad_t){ R_HOLD, 0 };
     }
+    /* Direct inversion pads. CHO: rows 4/3 x cols 5/6 (the octave-up copies), same block as OCR.
+     * SCL: only the three free black-key spots, so Inv 1-3 there and pressing the lit one again goes back to Normal. */
+    for (int k = 0; k < 4; k++) PAD(LAY_SET, 4 - k / 2, 5 + k % 2) = (pad_t){ R_INVN, k };
+    PAD(LAY_ESCALA, 4, 2) = (pad_t){ R_INVN, 4 + 1 }; PAD(LAY_ESCALA, 4, 3) = (pad_t){ R_INVN, 4 + 2 };
+    PAD(LAY_ESCALA, 2, 2) = (pad_t){ R_INVN, 4 + 3 };
 #undef PAD
     g_pads_init = 1;
 }
@@ -816,11 +821,14 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     case R_EXT:   I->e_held[d.arg] = down; I->btn_up = !down; revoice_live(I); break;
     case R_INVN:                                    /* direct inversion pad: arg 0..3 */
         if (down) {
+            int v = d.arg & 3;
+            if (d.arg & 4 && I->inv_cycle == v) v = 0;               /* toggle pad: press the lit one again = Normal */
             I->focus = R_INV;
-            if (I->inv_cycle != d.arg) { I->inv_cycle = d.arg; revoice_held(I); }
+            if (I->inv_cycle != v) { I->inv_cycle = v; revoice_held(I); }
             bump_modes(I);
         }
         break;
+    case R_MODEN: if (down) set_mode(I, (I->mode + 1) % 6); break;      /* off > strum > slop > arp > pattern > harp */
     case R_INVM: case R_INVP:
         if (down) {
             I->focus = R_INV;
@@ -1026,7 +1034,8 @@ static int pad_color(const inst_t *I, int pad) {
     }
     case R_EXT:   return I->e_held[d.arg] ? L_CYAN : 92;
     /* lit = that direction does something now (Inv- only above 0, Inv+ only below 3) */
-    case R_INVN: return I->inv_cycle == d.arg ? L_BRIGHT_YELLOW : 74;
+    case R_MODEN: return I->mode >= M_SLOP && I->mode != M_ARP ? L_ORANGE : L_DARK_GREY;   /* lit for slop / pattern / harp (strum and arp have their own pads) */
+    case R_INVN: return I->inv_cycle == (d.arg & 3) ? L_BRIGHT_YELLOW : 74;
     case R_INVM: return I->inv_cycle > 0 ? L_BRIGHT_YELLOW : 74;
     case R_INVP: return I->inv_cycle < 3 ? L_BRIGHT_YELLOW : 74;
     case R_KEY:

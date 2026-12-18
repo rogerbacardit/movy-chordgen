@@ -83,6 +83,7 @@ int main(int argc, char **argv) {
     { int empty[] = { DEG(6), DEG(14), DEG(15) }, b = 0;
       for (int i = 0; i < 3; i++) { on(empty[i]); b += N; off(empty[i]); }
       CHECK(b == 0, "unused left pads silent (%d)", b); }
+    sp("inv_cycle", "0");      /* the three free SCL spots are the Inv 1-3 pads: they stay silent but set the inversion */
     sp("scale", "minor"); sp("root", "D"); { int e[] = { 52 }; expect("root/scale do not move keys", KEY(4), e, 1); }
     sp("octave", "1"); { int e[] = { 61 }; expect("octave +1", KEY(1), e, 1); } sp("octave", "0");
     sp("root", "C"); sp("scale", "major");
@@ -114,9 +115,9 @@ int main(int argc, char **argv) {
     sp("bass", "-1 oct"); { int e[] = {36,48,52,55}; expect("bass -1", KC, e, 4); }
     sp("bass", "-2 oct"); { int e[] = {24,48,52,55}; expect("bass -2", KC, e, 4); }
     sp("bass", "off");
-    on(TBDROP); off(TBDROP); { int e[] = {36,52,55}; expect("bass drop 1", KC, e, 3); }
-    on(TBDROP); off(TBDROP); { int e[] = {24,52,55}; expect("bass drop 2", KC, e, 3); }
-    on(TBDROP); off(TBDROP); { int e[] = {48,52,55}; expect("bass drop off", KC, e, 3); }
+    sp("bass_drop", "1"); { int e[] = {36,52,55}; expect("bass drop 1", KC, e, 3); }
+    sp("bass_drop", "2"); { int e[] = {24,52,55}; expect("bass drop 2", KC, e, 3); }
+    sp("bass_drop", "0"); { int e[] = {48,52,55}; expect("bass drop off", KC, e, 3); }
     off(MAJ);
 
     /* clamping to 0..127 over extreme settings */
@@ -128,7 +129,7 @@ int main(int argc, char **argv) {
       CHECK(!bad, "notes out of range");
       sp("octave", "3"); on(KEY(12)); int g[16], n = ons(g); CHECK(n >= 4, "extreme chord still plays (%d)", n);
       for (int i = 0; i < n; i++) CHECK(g[i] >= 0 && g[i] <= 127, "clamped %d", g[i]);
-      off(KEY(12)); off(MAJ7); sp("octave", "0"); sp("voicing", "root"); sp("bass", "off"); }
+      off(KEY(12)); off(MAJ7); sp("octave", "0"); sp("voicing", "root"); sp("bass", "off"); sp("inv_cycle", "0"); }
     CHECK(ledger_clear(), "ledger clear after basic phase");
 
     /* live revoice keeps shared notes sounding */
@@ -195,7 +196,7 @@ int main(int argc, char **argv) {
       CHECK(N == 16, "cap 16 per call (N=%d)", N);
       CHECK(atoi(gp("queued")) > 0, "backlog queued (%s)", gp("queued"));
       flush(); CHECK(ledger_clear(), "backlog fully released"); CHECK(maxcall <= 16, "never > 16 per call");
-      for (int d = 0; d < 16; d++) off(DEG(d)); off(MAJ7); flush(); sp("bass", "off"); }
+      for (int d = 0; d < 16; d++) off(DEG(d)); off(MAJ7); flush(); sp("bass", "off"); sp("inv_cycle", "0"); }
 
 
     /* root is shown in the header */
@@ -259,7 +260,7 @@ int main(int argc, char **argv) {
         on(TARP); off(TARP); s = gp("pad_leds"); CHECK(!strcmp(gp("mode"), "arp") && LED(TARP) != idle_arp, "arp toggle lit");
         on(TSTRUM); off(TSTRUM); s = gp("pad_leds"); CHECK(!strcmp(gp("mode"), "strum") && LED(TARP) == idle_arp, "strum replaces arp");
         on(TSTRUM); off(TSTRUM); CHECK(!strcmp(gp("mode"), "off"), "strum toggles off");
-        on(TBDROP); off(TBDROP); s = gp("pad_leds"); CHECK(LED(TBDROP) != idle_arp || 1, "bass drop lit"); on(TBDROP); off(TBDROP); on(TBDROP); off(TBDROP);
+        on(TBDROP); off(TBDROP); CHECK(!strcmp(gp("mode"), "strum"), "mode pad: off > strum"); sp("mode", "off");
     }
 
     /* state round trip + chain_params + unknown key */
@@ -317,12 +318,12 @@ int main(int argc, char **argv) {
         for (int l = 0; l < 4; l++) {
             sp("layout", lays[l]); sp("mode", "off"); sp("bass_drop", "0"); sp("inv_cycle", "0");
             char *lh = gp("pad_leds");
-            for (int r = 1; r <= 4; r++) { int pi = note_of(r, 7) - 36; CHECK(!strncmp(lh + pi * 2, "41", 2), "%s: col 8 row %d dark red (%s)", lays[l], r, lh); }
+            for (int r = 1; r <= 4; r++) { int pi = note_of(r, 7) - 36; CHECK(!strncmp(lh + pi * 2, r == 2 ? "77" : "41", 2), "%s: col 8 row %d dark red (%s)", lays[l], r, lh); }
             on(note_of(4,7)); off(note_of(4,7)); CHECK(!strcmp(gp("mode"), "strum"), "%s: top of last column = Strum", lays[l]);
             on(note_of(3,7)); off(note_of(3,7)); CHECK(!strcmp(gp("mode"), "arp"), "%s: Arp", lays[l]);
-            on(note_of(2,7)); off(note_of(2,7)); CHECK(!strcmp(gp("bass_drop"), "1"), "%s: Bass drop", lays[l]);
+            on(note_of(2,7)); off(note_of(2,7)); CHECK(!strcmp(gp("mode"), "pattern"), "%s: Mode pad steps on (arp > pattern)", lays[l]); sp("mode", "off");
             on(note_of(1,7)); off(note_of(1,7)); CHECK(!strcmp(gp("hold"), "on"), "%s: Hold", lays[l]);
-            lh = gp("pad_leds"); CHECK(!strncmp(lh + (note_of(3,7) - 36) * 2, "7F", 2) && !strncmp(lh + (note_of(1,7) - 36) * 2, "7F", 2), "%s: active = bright red", lays[l]);
+            lh = gp("pad_leds"); CHECK(!strncmp(lh + (note_of(1,7) - 36) * 2, "7F", 2), "%s: active = bright red", lays[l]);
             on(note_of(1,7)); off(note_of(1,7)); CHECK(!strcmp(gp("hold"), "off"), "%s: Hold off", lays[l]);
             sp("mode", "off"); sp("bass_drop", "0"); sp("inv_cycle", "0");
         }
@@ -352,9 +353,6 @@ int main(int argc, char **argv) {
         CHECK(strstr(gp("footer"), "|STRUM 150MS") != 0, "footer %s", gp("footer"));
         on(note_of(3,7)); off(note_of(3,7));                                    /* Arp: focus = arp, same ctx as gate */
         CHECK(strstr(gp("footer"), "ARP|GATE 100%") != 0, "footer arp %s", gp("footer"));
-        on(note_of(2,7)); off(note_of(2,7));                                    /* Bass drop: 0 -> 1 */
-        sp("mod", "60"); CHECK(!strcmp(gp("bass_drop"), "2"), "mod 60 -> bass drop 2");
-        sp("mod", "0"); CHECK(!strcmp(gp("bass_drop"), "0"), "mod 0 -> bass drop 0");
         sp("step_bank", "1"); sp("step_bank", "-1"); sp("mod", "60");
         CHECK(!strcmp(gp("inv_cycle"), "3"), "mod 60 -> inv 3");
         CHECK(strstr(gp("footer"), "INV3|INV 3") != 0, "footer inv %s", gp("footer"));
@@ -369,7 +367,7 @@ int main(int argc, char **argv) {
       CHECK(LEDP(PK(2,0)) == LEDP(PK(1,0)) && LEDP(PK(1,0)) != wi, "black pressed == white pressed");
       CHECK(LEDP(PK(4,1)) != qi, "held quality lit");
       sp("layout", "SCL"); flush(); CHECK(ledger_clear(), "switch back releases");
-      s = gp("pad_leds"); CHECK(LEDP(PK(4,1)) != qi || 1, "escala colours"); CHECK(LEDP(PK(2,1)) != 0 && LEDP(PK(2,2)) == 0, "escala keys lit, gap dark");
+      s = gp("pad_leds"); CHECK(LEDP(PK(4,1)) != qi || 1, "escala colours"); CHECK(LEDP(PK(2,1)) != 0 && LEDP(PK(2,2)) != 0, "escala keys lit, inversion pad in the gap");
       off(PK(2,0)); off(PK(1,0)); off(PK(4,1)); flush();
       { int e[] = { 48 }; expect("escala again single (no stale chord)", KC, e, 1); }
       char st[600]; sp("layout", "KEY"); strcpy(st, gp("state")); sp("layout", "SCL"); sp("state", st);

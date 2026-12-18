@@ -76,6 +76,26 @@ int main(int argc, char **argv) {
           char b[16] = ""; A->get_param(S, "inv_cycle", b, sizeof b);
           if (atoi(b) != k) { printf("OCR inversion pad %d gave inv_cycle %s\n", k, b); fails++; } } }
     A->destroy_instance(S);
+    /* CHO block, SCL toggle pads, mode-cycle pad (col 7 row 2) */
+    {
+        #define NOTE(r, c) (36 + ((r) - 1) * 4 + ((c) % 4) + 16 * ((c) / 4))
+        char b[16];
+        S = A->create_instance(".", NULL); sp("layout", "CHO");
+        for (int k = 3; k >= 0; k--) { int n = NOTE(4 - k / 2, 5 + k % 2); send(0x90, n, 100, 0); send(0x80, n, 0, 0);
+            A->get_param(S, "inv_cycle", b, sizeof b); if (atoi(b) != k) { printf("CHO inv pad %d -> %s\n", k, b); fails++; } }
+        A->destroy_instance(S);
+        S = A->create_instance(".", NULL); sp("layout", "SCL");
+        int sn[3] = { NOTE(4, 2), NOTE(4, 3), NOTE(2, 2) };
+        for (int k = 0; k < 3; k++) { send(0x90, sn[k], 100, 0); send(0x80, sn[k], 0, 0);
+            A->get_param(S, "inv_cycle", b, sizeof b); if (atoi(b) != k + 1) { printf("SCL inv pad %d -> %s\n", k + 1, b); fails++; }
+            send(0x90, sn[k], 100, 0); send(0x80, sn[k], 0, 0);
+            A->get_param(S, "inv_cycle", b, sizeof b); if (atoi(b) != 0) { printf("SCL inv pad %d did not toggle back (%s)\n", k + 1, b); fails++; } }
+        for (int k = 1; k <= 6; k++) { send(0x90, NOTE(2, 7), 100, 0); send(0x80, NOTE(2, 7), 0, 0);
+            A->get_param(S, "mode", b, sizeof b);
+            static const char *nm[] = { "off", "strum", "slop", "arp", "pattern", "harp" };
+            if (strcmp(b, nm[k % 6])) { printf("mode pad press %d -> %s\n", k, b); fails++; } }
+        A->destroy_instance(S);
+    }
     printf("fuzz: %d/%d seeds with stuck/unbalanced notes\n", fails, seeds);
     return fails != 0;
 }
