@@ -11,6 +11,8 @@ test:
 	$(CC) $(CFLAGS) -fPIC $(SHARED_FLAGS) src/chordgen.c -o build/chordgen-host.so
 	$(CC) $(CFLAGS) test/smoke.c -o build/smoke -ldl
 	./build/smoke build/chordgen-host.so
+	$(CC) $(CFLAGS) test/fuzz.c -o build/fuzz -ldl
+	./build/fuzz build/chordgen-host.so 1500
 	python3 -c "import json;json.load(open('module.json'))" && echo "module.json ok"
 	@mkdir -p build/movy build/schwung
 	python3 scripts/gen-module-json.py --target movy -o build/movy/module.json

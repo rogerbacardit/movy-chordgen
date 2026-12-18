@@ -171,6 +171,8 @@ typedef struct {
     pend_t pend[MAXPEND];
     int npend;
     int cnt[16][128];
+    uint8_t pt[16][128]; int pt_on;                 /* pass-through notes currently held (not ours to sweep) */
+    unsigned used_ch; int sweep; double last_act;   /* idle sweep: channels we sounded on, pending flag, time of last note event */
     uint8_t q[QMAX][3]; int ql[QMAX]; int qh, qn;
     unsigned status_seq;
     char status[40];
@@ -251,8 +253,10 @@ static int q_drain(inst_t *I, uint8_t out[][3], int lens[], int max) {
 
 /* ---- voices (refcounted notes) -------------------------------------------- */
 
+static void mark_act(inst_t *I, int chan) { I->used_ch |= 1u << (chan & 15); I->sweep = 1; I->last_act = I->total; }
 static void voice_on(inst_t *I, key_t_ *K, int i, int vel) {
     if (K->sounded[i]) return;
+    mark_act(I, K->chan);
     int *c = &I->cnt[K->chan][K->note[i]];
     if (*c == 0) {
         uint8_t m[3] = { (uint8_t)(0x90 | K->chan), K->note[i], (uint8_t)clampi(vel, 1, 127) };
@@ -262,6 +266,7 @@ static void voice_on(inst_t *I, key_t_ *K, int i, int vel) {
 }
 static void voice_off(inst_t *I, key_t_ *K, int i) {
     if (!K->sounded[i]) return;
+    mark_act(I, K->chan);
     K->sounded[i] = 0;
     int *c = &I->cnt[K->chan][K->note[i]];
     if (*c > 0 && --*c == 0) {
@@ -780,6 +785,11 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
         } else if (m[0] == 0xFC || (st == 0xB0 && len >= 2 && (m[1] == 123 || m[1] == 120))) {
             panic_all(I);                                      /* transport stop / all notes off */
         }
+        if (is_note) {
+            int on = st == 0x90 && m[2] > 0, c = m[0] & 15;
+            if (on && !I->pt[c][m[1]]) { I->pt[c][m[1]] = 1; I->pt_on++; }
+            else if (!on && I->pt[c][m[1]]) { I->pt[c][m[1]] = 0; I->pt_on--; }
+        }
         q_push(I, m, len, st == 0x80);
         return q_drain(I, out, lens, max);
     }
@@ -815,6 +825,19 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     return q_drain(I, out, lens, max);
 }
 
+/* Safety net: once ChordGen has been completely silent for a moment (no key down or latched, nothing pending,
+ * no refcount left, no pass-through note held), send All Notes Off on every channel it sounded on. A note-off that
+ * a downstream synth or the host lost (fast octave / mode / arp changes) would otherwise hang until a reboot. */
+static void idle_sweep(inst_t *I) {
+    if (!I->sweep || I->npend || I->qn || I->pt_on) return;
+    if (I->total - I->last_act < 0.4 * I->sample_rate) return;
+    for (int p = 0; p < NPADS; p++) if (I->ky[p].active) return;
+    for (int c = 0; c < 16; c++) for (int n = 0; n < 128; n++) if (I->cnt[c][n]) return;
+    for (int c = 0; c < 16; c++)
+        if (I->used_ch >> c & 1) { uint8_t m[3] = { (uint8_t)(0xB0 | c), 123, 0 }; q_push(I, m, 3, 1); }
+    I->used_ch = 0; I->sweep = 0;
+}
+
 static int ck_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], int max) {
     inst_t *I = p;
     if (!I) return 0;
@@ -840,6 +863,7 @@ static int ck_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
         for (int g = 0; K->timer <= 0 && g < 8; g++) { step_fire(I, K); K->timer += step_samples(I); }
         if (K->timer <= 0) K->timer = step_samples(I);
     }
+    idle_sweep(I);
     return q_drain(I, out, lens, max);
 }
 
