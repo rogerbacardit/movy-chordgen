@@ -24,7 +24,7 @@ The last column is always Strum, Arp, Bass Drop and Hold.
 
 <img src="docs/img/layout-chordset-pop.png">
 
-**OCR: Orchid-style.** Same piano keys and last column as KEY, but only 8 buttons on top: Dim / Min / Maj / Sus (row 4) and 6 / m7 / M7 / 9 (row 3), the first four pads of each row. Hold a type and extensions, press a key. The other top pads are empty.
+**OCR: Orchid-style.** Same piano keys and last column as KEY, but only 8 buttons on top: Dim / Min / Maj / Sus (row 4) and 6 / m7 / M7 / 9 (row 3), the first four pads of each row. Hold a type and extensions, press a key. The block of four pads in rows 4 and 3, columns 6 and 7, picks the inversion directly: Normal and Inv 1 on the top row, Inv 2 and Inv 3 below (the lit one is the current inversion).
 
 <img src="docs/img/layout-ocr.png">
 
@@ -163,4 +163,4 @@ For a track without ChordGen, use the separate **USB Out** MIDI FX (module `usbo
 
 Then load ChordGen as MIDI FX on a Movy track. Needs Movy with `ui-module-leds-v14`. A plain Schwung package (`chordgen-schwung`, no pad layout) is built from the same source: `make test` builds both.
 
-Current version: 0.18.1 (idle safety net: once ChordGen has been silent for 0.4 s it sends All Notes Off on the channels it used, so a note-off lost downstream can no longer hang until a reboot). Full history of the module is in git.
+Current version: 0.19.0 (idle safety net: once ChordGen has been silent for 0.4 s it sends All Notes Off on the channels it used, so a note-off lost downstream can no longer hang until a reboot). Full history of the module is in git.

@@ -68,6 +68,14 @@ int main(int argc, char **argv) {
     if (cc123 != 1) { printf("sweep: expected 1 All Notes Off after silence, got %d\n", cc123); fails++; }
     tk(400); if (cc123 != 1) { puts("sweep repeated"); fails++; }
     A->destroy_instance(S);
+    /* OCR direct inversion pads: rows 4/3, cols 5/6 = Inv 0,1 / 2,3 */
+    S = A->create_instance(".", NULL); sp("layout", "OCR");
+    { int note_of_[4];
+      for (int k = 0; k < 4; k++) { int row = 4 - k / 2, col = 5 + k % 2; note_of_[k] = 36 + (row - 1) * 4 + (col % 4) + 16 * (col / 4); }
+      for (int k = 3; k >= 0; k--) { send(0x90, note_of_[k], 100, 0); send(0x80, note_of_[k], 0, 0);
+          char b[16] = ""; A->get_param(S, "inv_cycle", b, sizeof b);
+          if (atoi(b) != k) { printf("OCR inversion pad %d gave inv_cycle %s\n", k, b); fails++; } } }
+    A->destroy_instance(S);
     printf("fuzz: %d/%d seeds with stuck/unbalanced notes\n", fails, seeds);
     return fails != 0;
 }

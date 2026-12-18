@@ -42,7 +42,7 @@
 
 enum { R_NONE, R_KEY, R_CHORD, R_INV, R_STRUM, R_ARP, R_BDROP,
        R_PKEY, R_QUAL, R_EXT, R_INVM, R_INVP, R_OCTM, R_OCTP,
-       R_DIA, R_SET, R_HOLD };      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
+       R_DIA, R_SET, R_HOLD, R_INVN };      /* R_DIA: harmonizer degree chord; R_SET: chord-set slot */      /* R_PKEY.. : piano layout */
 enum { LAY_ESCALA, LAY_PIANO, LAY_HARM, LAY_SET, LAY_OCR, NLAY };   /* OCR: 8 type/extension pads + piano keys */
 enum { K_TRI, K_SEV, K_SUS2, K_SUS4, K_NINE, NKIND };   /* diatonic chord kinds */
 enum { Q_DIM, Q_MIN, Q_MAJ, Q_SUS, Q_AUG, Q_P5, Q_SUS2, NQ };   /* Q_P5 = power chord (no 3rd) */
@@ -111,10 +111,12 @@ static void init_pads(void) {
     for (int c = 0; c < 8; c++) SET(1, c, R_PKEY, white[c]);
     SET(2,0,R_PKEY,1); SET(2,1,R_PKEY,3); SET(2,3,R_PKEY,6); SET(2,4,R_PKEY,8); SET(2,5,R_PKEY,10);
 #undef SET
-    /* OCR: same keys and last column as KEY, but only 8 buttons on top (row 4 cols 0-3: Dim Min Maj Sus; row 3 cols 0-3: 6 m7 M7 9) */
+    /* OCR: same keys and last column as KEY, but only 8 buttons on top (row 4 cols 0-3: Dim Min Maj Sus; row 3 cols 0-3: 6 m7 M7 9);
+     * the free block rows 3-4 x cols 5-6 picks the inversion directly: top row Normal, Inv 1; second row Inv 2, Inv 3 */
     memcpy(g_pads[LAY_OCR], g_pads[LAY_PIANO], sizeof g_pads[LAY_OCR]);
     for (int r = 3; r <= 4; r++)
         for (int c = 4; c < 8; c++) g_pads[LAY_OCR][note_of(r, c) - NOTE_BASE] = (pad_t){ R_NONE, 0 };
+    for (int k = 0; k < 4; k++) g_pads[LAY_OCR][note_of(4 - k / 2, 5 + k % 2) - NOTE_BASE] = (pad_t){ R_INVN, k };
     for (int r = 1; r <= 4; r++)
         for (int c = 0; c < 8; c++) {
             int pi = note_of(r, c) - NOTE_BASE;
@@ -812,6 +814,13 @@ static int ck_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     case R_STRUM: case R_ARP: case R_BDROP: case R_HOLD: if (down) toggle_role(I, d.role); break;
     case R_QUAL:  I->q_held[d.arg] = down; I->btn_up = !down; revoice_live(I); break;
     case R_EXT:   I->e_held[d.arg] = down; I->btn_up = !down; revoice_live(I); break;
+    case R_INVN:                                    /* direct inversion pad: arg 0..3 */
+        if (down) {
+            I->focus = R_INV;
+            if (I->inv_cycle != d.arg) { I->inv_cycle = d.arg; revoice_held(I); }
+            bump_modes(I);
+        }
+        break;
     case R_INVM: case R_INVP:
         if (down) {
             I->focus = R_INV;
@@ -1017,6 +1026,7 @@ static int pad_color(const inst_t *I, int pad) {
     }
     case R_EXT:   return I->e_held[d.arg] ? L_CYAN : 92;
     /* lit = that direction does something now (Inv- only above 0, Inv+ only below 3) */
+    case R_INVN: return I->inv_cycle == d.arg ? L_BRIGHT_YELLOW : 74;
     case R_INVM: return I->inv_cycle > 0 ? L_BRIGHT_YELLOW : 74;
     case R_INVP: return I->inv_cycle < 3 ? L_BRIGHT_YELLOW : 74;
     case R_KEY:
