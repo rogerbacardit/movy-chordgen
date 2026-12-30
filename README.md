@@ -163,4 +163,4 @@ For a track without ChordGen, use the separate **USB Out** MIDI FX (module `usbo
 
 Then load ChordGen as MIDI FX on a Movy track. Needs Movy with `ui-module-leds-v14`. A plain Schwung package (`chordgen-schwung`, no pad layout) is built from the same source: `make test` builds both.
 
-Current version: 0.20.0 (idle safety net: once ChordGen has been silent for 0.4 s it sends All Notes Off on the channels it used, so a note-off lost downstream can no longer hang until a reboot). Full history of the module is in git.
+Current version: 0.21.0 (Movy draws the chords that sound in a clip, instead of the pads you pressed). Full history of the module is in git.

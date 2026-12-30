@@ -187,7 +187,16 @@ typedef struct {
     unsigned rng;
     double total;                                   /* samples elapsed (tick) */
     int clock_n; double clock_mark, clock_bpm, clock_seen;
+    struct clip_view *view;                         /* clip_notes: the clip Movy wants drawn, and a scratch engine to play it on */
 } inst_t;
+
+/* A clip stores the pads that were pressed. To draw it as the chords that sound, Movy writes the pads
+ * ("tick.gate.pitch,...") to clip_notes and reads the same key back as sounding notes. */
+#define CLIP_MAX 256                                /* the answer is made on the audio thread: ~0.5 ms at most on the Move */
+#define SLIVER 12                                   /* ticks (a 32nd): shorter leftovers of a chord change are not drawn */
+typedef struct { int tick, gate, pitch; } clip_note_t;
+typedef struct { int tick, order, i; } clip_ev_t;   /* order at one tick: key up, button up, button down, key down */
+struct clip_view { clip_note_t n[CLIP_MAX]; int cnt; clip_ev_t ev[2 * CLIP_MAX]; inst_t sim; };
 
 static const char *const O_VOI[] = { "root", "inv1", "inv2", "open", "drop2", "spread" };
 static const char *const O_MODE[] = { "off", "strum", "slop", "arp", "pattern", "harp" };
@@ -742,9 +751,10 @@ static void *ck_create(const char *dir, const char *cfg) {
     if (!I) return NULL;
     for (int i = 0; i < NPRM; i++) PV(I, &PRM[i]) = PRM[i].def;
     I->sample_rate = 44100; I->rng = 2463534242u; I->focus = R_STRUM; I->last_pad = -1;
+    I->view = calloc(1, sizeof *I->view);
     return I;
 }
-static void ck_destroy(void *p) { free(p); }   /* no output channel here: callers should send CC123/stop first */
+static void ck_destroy(void *p) { if (p) free(((inst_t *)p)->view); free(p); }   /* no output channel here: callers should send CC123/stop first */
 
 static void stack_remove(inst_t *I, int c) {
     for (int i = 0; i < I->nstack; i++)
@@ -884,6 +894,91 @@ static int ck_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
     return q_drain(I, out, lens, max);
 }
 
+/* ---- clip_notes: a clip's pads as the notes they sound ---------------------- */
+
+static void clip_store(inst_t *I, const char *v) {
+    struct clip_view *V = I->view;
+    if (!V) return;
+    V->cnt = 0;
+    while (*v) {
+        char *e; clip_note_t c;
+        c.tick = (int)strtol(v, &e, 10); if (e == v || *e != '.') return;
+        v = e + 1; c.gate = (int)strtol(v, &e, 10); if (e == v || *e != '.') return;
+        v = e + 1; c.pitch = (int)strtol(v, &e, 10); if (e == v) return;
+        if (V->cnt == CLIP_MAX) { V->cnt = 0; return; }            /* too long: answer nothing, Movy draws the pads */
+        if (c.tick >= 0 && c.gate >= 0 && c.pitch >= 0 && c.pitch < 128) V->n[V->cnt++] = c;
+        if (*e != ',') return;
+        v = e + 1;
+    }
+}
+
+static int clip_role(const inst_t *I, int pitch) {
+    return pitch < NOTE_BASE || pitch >= NOTE_BASE + NPADS ? R_KEY : g_pads[I->layout][pitch - NOTE_BASE].role;
+}
+static int put_int(char *b, int v) {                /* snprintf is most of the cost here */
+    char t[12]; int n = 0, k = 0;
+    do t[n++] = (char)('0' + v % 10); while (v /= 10);
+    while (n) b[k++] = t[--n];
+    return k;
+}
+static int put_note(char *b, int n, int len, int tick, int gate, int pitch) {
+    if (len - n < 32) return n;
+    if (n) b[n++] = ',';
+    n += put_int(b + n, tick); b[n++] = '.';
+    n += put_int(b + n, gate); b[n++] = '.';
+    n += put_int(b + n, pitch); b[n] = 0;
+    return n;
+}
+static int cmp_clip_ev(const void *a, const void *b) {
+    const clip_ev_t *x = a, *y = b;
+    return x->tick != y->tick ? (x->tick < y->tick ? -1 : 1) : x->order != y->order ? x->order - y->order : x->i - y->i;
+}
+
+/* Plays the stored pads on a copy of this instance (its layout, octave, inversion... as they are now) with the
+ * perform mode and Hold off, so a strum or an arp draws as the chord it is made of. */
+static int clip_render(inst_t *I, char *buf, int len) {
+    struct clip_view *V = I->view;
+    buf[0] = 0;
+    if (!V || !V->cnt) return 0;
+    inst_t *S = &V->sim;
+    *S = *I; S->view = NULL; S->mode = M_OFF; S->hold = 0; S->usb_out = 0;
+    S->npend = S->qn = S->qh = S->nstack = S->pt_on = S->btn_up = 0;
+    memset(S->ky, 0, sizeof S->ky); memset(S->cnt, 0, sizeof S->cnt); memset(S->pt, 0, sizeof S->pt);
+    memset(S->latched, 0, sizeof S->latched); memset(S->pad_down, 0, sizeof S->pad_down);
+    memset(S->q_held, 0, sizeof S->q_held); memset(S->e_held, 0, sizeof S->e_held);
+    int ne = 0;
+    for (int i = 0; i < V->cnt; i++) {
+        const clip_note_t *c = &V->n[i];
+        int r = clip_role(I, c->pitch), key = r == R_KEY || r == R_PKEY || r == R_DIA || r == R_SET;
+        if (r == R_NONE || r == R_STRUM || r == R_ARP || r == R_HOLD || r == R_MODEN) continue;
+        V->ev[ne++] = (clip_ev_t){ c->tick, key ? 3 : 2, i };
+        if (c->gate) V->ev[ne++] = (clip_ev_t){ c->tick + c->gate, key ? 0 : 1, i };
+    }
+    qsort(V->ev, ne, sizeof V->ev[0], cmp_clip_ev);
+    int at[128], by_btn[128], n = 0;                 /* sounding notes: start tick (-1 = silent), started by a button */
+    for (int i = 0; i < 128; i++) at[i] = -1;
+    for (int k = 0; k < ne; k++) {
+        const clip_ev_t *e = &V->ev[k];
+        int down = e->order >= 2, btn = e->order == 1 || e->order == 2;
+        uint8_t m[3] = { (uint8_t)(down ? 0x90 : 0x80), (uint8_t)V->n[e->i].pitch, (uint8_t)(down ? 100 : 0) };
+        uint8_t out[OUT_CAP][3]; int lens[OUT_CAP];
+        for (int c = ck_process(S, m, 3, out, lens, OUT_CAP); c > 0; c = q_drain(S, out, lens, OUT_CAP))
+            for (int i = 0; i < c; i++) {
+                int st = out[i][0] & 0xF0, p = out[i][1] & 127;
+                if (st == 0x90 && out[i][2]) { if (at[p] < 0) { at[p] = e->tick; by_btn[p] = btn; } continue; }
+                if (st != 0x80 && st != 0x90) continue;
+                if (at[p] < 0) continue;
+                int g = e->tick - at[p];
+                if (g > 0 && (g >= SLIVER || !(btn || by_btn[p])))
+                    n = put_note(buf, n, len, at[p], g, p);
+                at[p] = -1;
+            }
+    }
+    for (int p = 0; p < 128; p++)                    /* still held (being recorded): gate 0, as Movy writes it */
+        if (at[p] >= 0) n = put_note(buf, n, len, at[p], 0, p);
+    return n;
+}
+
 static int parse_val(const prm_t *p, const char *v) {
     if (p->opts) for (int i = 0; i <= p->hi - p->lo; i++) if (!strcmp(v, p->opts[i])) return p->lo + i;
     return atoi(v);
@@ -995,6 +1090,7 @@ static void ck_set(void *p, const char *k, const char *v) {
     /* Move's own buttons (Movy ui module-feedback): step press, release (ignored), Left/Right arrows = octave -/+ */
     if (!strcmp(k, "step_press")) { int b = atoi(v); if (b >= 0 && b < 12) { char t[8]; snprintf(t, sizeof t, "%d", b); set_one(I, "root", t, 1); } return; }
     if (!strcmp(k, "step_up")) return;
+    if (!strcmp(k, "clip_notes")) { clip_store(I, v); return; }
     if (!strcmp(k, "step_bank")) {                      /* Move < / > buttons (ui bank arrows): inversion -/+ */
         int d = atoi(v);
         if (d) I->focus = R_INV;
@@ -1067,6 +1163,7 @@ static int ck_get(void *p, const char *k, char *buf, int len) {
     if (!strcmp(k, "hdr_text")) { char t[64]; header_text(I, t, sizeof t); RET("%s", t); }       /* shown at the top of the screen on every page */
     if (!strcmp(k, "footer")) { char t[56]; footer_text(I, t); RET("%s", t); }
     if (!strcmp(k, "mod")) RET("%d", mod_get(I));
+    if (!strcmp(k, "clip_notes")) return clip_render(I, buf, len);
     if (!strcmp(k, "step_bank")) RET("0");               /* >= 0 tells the ui the < > arrows are ours (inversion) */
     if (!strcmp(k, "pad_leds")) {
         char hx[NPADS * 2 + 1];

@@ -407,6 +407,37 @@ int main(int argc, char **argv) {
       sp("layout", "HAR"); sp("root", "G"); CHECK(strstr(gp("status_text"), "HARM") == 0, "no hint in harmonizer: %s", gp("status_text"));
       sp("root", "C"); sp("chordset", "pop"); sp("layout", "SCL"); }
 
+    /* clip_notes: a clip's pads read back as the notes they sound */
+    { flush(); sp("layout", "HAR"); sp("root", "C"); sp("scale", "major"); sp("octave", "0"); sp("inv_cycle", "0"); sp("voicing", "root");
+      sp("bass", "off"); sp("bass_drop", "0"); sp("mode", "off"); sp("hold", "off"); flush();
+      char v[256];
+      CHECK(!gp("clip_notes")[0], "nothing written, nothing read");
+      snprintf(v, sizeof v, "0.96.%d", note_of(1,0)); sp("clip_notes", v);
+      CHECK(!strcmp(gp("clip_notes"), "0.96.48,0.96.52,0.96.55"), "triad: %s", gp("clip_notes"));
+      sp("mode", "arp"); sp("hold", "on");
+      CHECK(!strcmp(gp("clip_notes"), "0.96.48,0.96.52,0.96.55"), "arp + hold draw as the chord: %s", gp("clip_notes"));
+      sp("mode", "off"); sp("hold", "off"); sp("octave", "1");
+      CHECK(!strncmp(gp("clip_notes"), "0.96.60,", 8), "follows the octave: %s", gp("clip_notes"));
+      sp("octave", "0");
+      snprintf(v, sizeof v, "24.0.%d", note_of(1,0)); sp("clip_notes", v);
+      CHECK(!strcmp(gp("clip_notes"), "24.0.48,24.0.52,24.0.55"), "held note stays open: %s", gp("clip_notes"));
+      /* OCR: the type button and the key are two pads; hands are never on the same tick */
+      sp("layout", "OCR");
+      int key = note_of(1,0), min = note_of(4,1);
+      snprintf(v, sizeof v, "0.96.%d", key); sp("clip_notes", v);
+      CHECK(!strcmp(gp("clip_notes"), "0.96.48"), "a key alone is one note: %s", gp("clip_notes"));
+      snprintf(v, sizeof v, "0.200.%d,3.192.%d", key, min); sp("clip_notes", v);
+      { char *s = gp("clip_notes"); CHECK(strstr(s, ".51") && strstr(s, ".55") && strstr(s, ".48") && !strstr(s, "."  "3."), "key + Min, no slivers: %s", s); }
+      snprintf(v, sizeof v, "0.96.%d", min); sp("clip_notes", v);
+      CHECK(!gp("clip_notes")[0], "a button alone sounds nothing");
+      sp("clip_notes", "0.96.20"); CHECK(!strcmp(gp("clip_notes"), "0.96.20"), "a note outside the pads passes through");
+      sp("clip_notes", "junk"); CHECK(!gp("clip_notes")[0], "junk is ignored");
+      /* asking never touches what is being played */
+      on(key); snprintf(v, sizeof v, "0.96.%d,96.96.%d", key, note_of(1,2)); sp("clip_notes", v); gp("clip_notes"); off(key); flush();
+      CHECK(ledger_clear(), "reading a clip leaves the live notes alone");
+      sp("clip_notes", ""); CHECK(!gp("clip_notes")[0], "an empty clip clears it");
+      sp("layout", "SCL"); }
+
     flush();
     CHECK(ledger_clear(), "final ledger clear");
     A->destroy_instance(S);

@@ -66,7 +66,7 @@ knobs = [p["key"] for p in knob_params]
 levels = {"root": {"name":"ChordGen","params": params + [{"level":"v%02d"%(i+1),"label":"Pad %02d"%(i+1)} for i in range(32)],"knobs":knobs}}
 for i in range(32):
     levels["v%02d"%(i+1)] = {"name": "", "note": 36+i, "knobs": []}
-m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.20.0",
+m = {"id":"chordgen","name":"ChordGen","abbrev":"CG","version":"0.21.0",
      "description":"ChordGen chord engine: four pad layouts (harmonizer: scale-degree chords from root/scale; chordset: 12-chord banks pop/jazz/ambient/drama; escala: chromatic piano keyboard (1 octave + C') + chord pads; piano: v0.2 keys + quality/extension buttons), voicing, strum/slop/arp/pattern, bass (Movy drums layout, needs ui-module-leds-v14)",
      "dsp":"dsp.so","api_version":1,"component_type":"midi_fx",
      "capabilities":{"chainable":True,"component_type":"midi_fx","midi_in":True,"midi_out":True,
@@ -81,10 +81,11 @@ if args.target == "schwung":
     ui = m["capabilities"]["ui_hierarchy"]
     del ui["pad_layout"], ui["pad_leds_param"]
 else:
-    # Move's own buttons, owned by the module (Movy ui module-feedback): steps 1-12 = root C..B, Move + / - buttons = octave +/-, < > = inversion -/+, footer_param = persistent mode line, header_param = root at the top
+    # Move's own buttons, owned by the module (Movy ui module-feedback): steps 1-12 = root C..B, Move + / - buttons = octave +/-, < > = inversion -/+, footer_param = persistent mode line, header_param = root at the top, clip_notes_param = the clip's pads read back as the notes they sound (Loop view)
     m["capabilities"]["ui_hierarchy"].update(step_buttons_param="step_press", step_up_param="step_up",
                                              step_leds_param="step_leds", plus_minus_param="octave_step",
-                                             step_bank_param="step_bank", footer_param="footer", header_param="hdr_text")
+                                             step_bank_param="step_bank", footer_param="footer", header_param="hdr_text",
+                                             clip_notes_param="clip_notes")
 out = json.dumps(m, indent=2) + "\n"
 if args.out: open(args.out, "w").write(out)
 else: sys.stdout.write(out)
